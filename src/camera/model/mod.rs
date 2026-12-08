@@ -2,6 +2,14 @@
 
 use thiserror::Error;
 
+pub mod kb;
+pub mod lut;
+pub mod ocam;
+
+pub use kb::{KbCameraModel, KbParams};
+pub use lut::{LutCameraModel, LutParams};
+pub use ocam::{OcamCameraModel, OcamParams};
+
 pub const EPS: f64 = 1e-9;
 
 pub const DEFAULT_EDGE_FEATHER_PX: f64 = 40.0;
@@ -182,94 +190,6 @@ fn require_positive_size(
         });
     }
     Ok(())
-}
-
-/// Flat KB (Kannala-Brandt) parameters.
-#[derive(Clone, Debug, PartialEq)]
-pub struct KbParams {
-    pub width: i32,
-    pub height: i32,
-    pub fx: f64,
-    pub fy: f64,
-    pub cx: f64,
-    pub cy: f64,
-    pub k1: f64,
-    pub k2: f64,
-    pub k3: f64,
-    pub k4: f64,
-    pub fisheye_radius: f64,
-}
-
-impl Default for KbParams {
-    fn default() -> Self {
-        Self {
-            width: 0,
-            height: 0,
-            fx: 0.0,
-            fy: 0.0,
-            cx: 0.0,
-            cy: 0.0,
-            k1: 0.0,
-            k2: 0.0,
-            k3: 0.0,
-            k4: 0.0,
-            fisheye_radius: 0.0,
-        }
-    }
-}
-
-/// `(theta_deg, height_mm)` lookup table parameters.
-#[derive(Clone, Debug, PartialEq)]
-pub struct LutParams {
-    pub points: Vec<[f64; 2]>,
-    pub pixel_size_mm: f64,
-    pub width: i32,
-    pub height: i32,
-    pub cx: f64,
-    pub cy: f64,
-}
-
-impl Default for LutParams {
-    fn default() -> Self {
-        Self {
-            points: Vec::new(),
-            pixel_size_mm: 0.003,
-            width: 0,
-            height: 0,
-            cx: 0.0,
-            cy: 0.0,
-        }
-    }
-}
-
-/// OCam (unified spherical) parameters.
-#[derive(Clone, Debug, PartialEq)]
-pub struct OcamParams {
-    pub pol: Vec<f64>,
-    pub invpol: Vec<f64>,
-    pub cx: f64,
-    pub cy: f64,
-    pub c: f64,
-    pub d: f64,
-    pub e: f64,
-    pub width: i32,
-    pub height: i32,
-}
-
-impl Default for OcamParams {
-    fn default() -> Self {
-        Self {
-            pol: Vec::new(),
-            invpol: Vec::new(),
-            cx: 0.0,
-            cy: 0.0,
-            c: 1.0,
-            d: 0.0,
-            e: 0.0,
-            width: 0,
-            height: 0,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
