@@ -1,8 +1,40 @@
 //! Kannala-Brandt θ-polynomial projection model.
 
-use crate::camera::model::{
-    require_equal_lengths, CameraModel, CameraModelBase, KbParams, ModelError, EPS,
-};
+use super::{require_equal_lengths, CameraModel, CameraModelBase, ModelError, EPS};
+
+/// Flat KB (Kannala-Brandt) parameters.
+#[derive(Clone, Debug, PartialEq)]
+pub struct KbParams {
+    pub width: i32,
+    pub height: i32,
+    pub fx: f64,
+    pub fy: f64,
+    pub cx: f64,
+    pub cy: f64,
+    pub k1: f64,
+    pub k2: f64,
+    pub k3: f64,
+    pub k4: f64,
+    pub fisheye_radius: f64,
+}
+
+impl Default for KbParams {
+    fn default() -> Self {
+        Self {
+            width: 0,
+            height: 0,
+            fx: 0.0,
+            fy: 0.0,
+            cx: 0.0,
+            cy: 0.0,
+            k1: 0.0,
+            k2: 0.0,
+            k3: 0.0,
+            k4: 0.0,
+            fisheye_radius: 0.0,
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct KbCameraModel {

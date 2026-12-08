@@ -1,8 +1,36 @@
 //! OCam (unified spherical) projection model.
 
-use crate::camera::model::{
-    require_equal_lengths, CameraModel, CameraModelBase, ModelError, OcamParams,
-};
+use super::{require_equal_lengths, CameraModel, CameraModelBase, ModelError};
+
+/// OCam (unified spherical) parameters.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OcamParams {
+    pub pol: Vec<f64>,
+    pub invpol: Vec<f64>,
+    pub cx: f64,
+    pub cy: f64,
+    pub c: f64,
+    pub d: f64,
+    pub e: f64,
+    pub width: i32,
+    pub height: i32,
+}
+
+impl Default for OcamParams {
+    fn default() -> Self {
+        Self {
+            pol: Vec::new(),
+            invpol: Vec::new(),
+            cx: 0.0,
+            cy: 0.0,
+            c: 1.0,
+            d: 0.0,
+            e: 0.0,
+            width: 0,
+            height: 0,
+        }
+    }
+}
 
 /// OCam uses its own degenerate epsilon (`1e-12`), not the shared `kEps`.
 const OCAM_EPS: f64 = 1e-12;

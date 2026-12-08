@@ -1,8 +1,30 @@
 //! Table-LUT (θ_deg → height_mm) projection model.
 
-use crate::camera::model::{
-    require_equal_lengths, CameraModel, CameraModelBase, LutParams, ModelError, EPS,
-};
+use super::{require_equal_lengths, CameraModel, CameraModelBase, ModelError, EPS};
+
+/// `(theta_deg, height_mm)` lookup table parameters.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LutParams {
+    pub points: Vec<[f64; 2]>,
+    pub pixel_size_mm: f64,
+    pub width: i32,
+    pub height: i32,
+    pub cx: f64,
+    pub cy: f64,
+}
+
+impl Default for LutParams {
+    fn default() -> Self {
+        Self {
+            points: Vec::new(),
+            pixel_size_mm: 0.003,
+            width: 0,
+            height: 0,
+            cx: 0.0,
+            cy: 0.0,
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct LutCameraModel {
