@@ -97,7 +97,7 @@ fn default_build_does_reach_the_render_stack() {
 fn no_sibling_crates_remain_in_the_closure() {
     let _cargo = cargo_lock();
     let names = dependency_names(&["--no-default-features"]);
-    for sibling in ["avm-core", "avm-render", "avm-engine", "avm-viewer", "avm-cli"] {
+    for sibling in ["avm-core", "avm-render", "avm-engine", "avm-viewer"] {
         assert!(
             !names.iter().any(|name| name == sibling),
             "the workspace must be one package, found {sibling}: {names:?}"
@@ -128,7 +128,7 @@ fn default_features_read_both_render_and_window_sources() {
     let _cargo = cargo_lock();
     let sources = compiled_sources("default", &[]);
     assert!(
-        sources.contains("src/render/renderer.rs") && sources.contains("src/engine.rs"),
+        sources.contains("src/render/target.rs") && sources.contains("src/engine.rs"),
         "the default build must read the render and engine sources:\n{sources}"
     );
     assert!(
@@ -142,7 +142,7 @@ fn render_feature_reads_the_render_sources_but_not_the_window() {
     let _cargo = cargo_lock();
     let sources = compiled_sources("render", &["--no-default-features", "--features", "render"]);
     assert!(
-        sources.contains("src/render/renderer.rs") && sources.contains("src/engine.rs"),
+        sources.contains("src/render/target.rs") && sources.contains("src/engine.rs"),
         "the render feature must compile the render and engine sources:\n{sources}"
     );
     assert!(
@@ -158,19 +158,7 @@ fn viewer_feature_implies_the_render_sources() {
     // instead of silently shipping a window without a renderer.
     let sources = compiled_sources("viewer", &["--no-default-features", "--features", "viewer"]);
     assert!(
-        sources.contains("src/render/windowed.rs") && sources.contains("src/render/renderer.rs"),
+        sources.contains("src/render/windowed.rs") && sources.contains("src/render/target.rs"),
         "the viewer feature must pull in the render sources:\n{sources}"
     );
-}
-
-#[test]
-fn cpu_only_build_compiles_the_cli_binary() {
-    let _cargo = cargo_lock();
-    run_cargo(&[
-        "build",
-        "--quiet",
-        "--no-default-features",
-        "--bin",
-        "avm-cli",
-    ]);
 }

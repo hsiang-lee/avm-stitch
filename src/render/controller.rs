@@ -1,17 +1,12 @@
 //! Trackball-style camera state. Pure math: no winit, no wgpu, no display.
 
 use crate::bowl::{BowlParams, ClipPlanes, ViewPose};
-use crate::render::ViewSpec;
+use crate::render::{to_render_basis, ViewSpec};
 
 const ROTATE_DEG_PER_PIXEL: f64 = 0.005 * (180.0 / std::f64::consts::PI);
 const ZOOM_PER_PIXEL: f64 = 0.01;
 /// Keep the view direction off the poles so the up vector stays usable.
 const MAX_PITCH_DEG: f64 = 89.0;
-
-/// VCS (z up) -> render basis (y up), the same remap as the renderer.
-fn render_basis(p: [f64; 3]) -> [f64; 3] {
-    [p[0], p[2], -p[1]]
-}
 
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -52,7 +47,7 @@ fn normalize(v: [f64; 3]) -> [f64; 3] {
 
 /// Eye minus target in the render basis; the orbit distance is its length.
 fn offset_from_pose(pose: &ViewPose) -> [f64; 3] {
-    sub(render_basis(pose.position), render_basis(pose.target))
+    sub(to_render_basis(pose.position), to_render_basis(pose.target))
 }
 
 /// Which trackball operation a drag performs. The window maps mouse buttons to
@@ -92,15 +87,6 @@ impl DragButtons {
     }
 }
 
-pub fn drag_mode(left: bool, right: bool, middle: bool) -> Option<DragMode> {
-    DragButtons {
-        left,
-        right,
-        middle,
-    }
-    .mode()
-}
-
 #[derive(Clone, Debug)]
 pub struct OrbitController {
     target: [f64; 3],
@@ -120,7 +106,7 @@ impl OrbitController {
     }
 
     pub fn from_pose(pose: &ViewPose, clip: ClipPlanes) -> Self {
-        let target = render_basis(pose.target);
+        let target = to_render_basis(pose.target);
         let offset = offset_from_pose(pose);
         let distance = norm(offset);
         let (yaw_deg, pitch_deg) = if distance > 0.0 {
@@ -136,7 +122,7 @@ impl OrbitController {
             distance,
             yaw_deg,
             pitch_deg,
-            up: normalize(render_basis(pose.up)),
+            up: normalize(to_render_basis(pose.up)),
             clip,
             fovy_deg: pose.fovy_deg,
         }

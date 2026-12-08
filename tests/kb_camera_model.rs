@@ -82,22 +82,22 @@ fn point_behind_camera_still_returns_finite_uv() {
 
 #[test]
 fn inside_fisheye_circle_uses_inclusive_auto_radius() {
-    let model = standard_kb_model();
-    assert!(model.inside_fisheye_circle(320.0 + 240.0, 240.0));
-    assert!(!model.inside_fisheye_circle(320.0 + 240.0 + 1e-6, 240.0));
+    let cam = Camera::new(identity_extrinsics(), Box::new(standard_kb_model()));
+    assert!(cam.inside_fisheye_circle(320.0 + 240.0, 240.0));
+    assert!(!cam.inside_fisheye_circle(320.0 + 240.0 + 1e-6, 240.0));
 }
 
 #[test]
 fn edge_feather_hard_gate_excludes_the_rim_band() {
-    let model = standard_kb_model();
-    assert_eq!(0.0, model.edge_feather(320.0, 240.0 + 230.0, 40.0));
+    let cam = Camera::new(identity_extrinsics(), Box::new(standard_kb_model()));
+    assert_eq!(0.0, cam.edge_feather(320.0, 240.0 + 230.0, 40.0));
 }
 
 #[test]
 fn edge_feather_non_positive_width_disables_the_gate() {
-    let model = standard_kb_model();
-    assert!((1.0 - model.edge_feather(320.0, 240.0 + 230.0, 0.0)).abs() < 1e-12);
-    assert!((1.0 - model.edge_feather(320.0 + 239.0, 240.0, -5.0)).abs() < 1e-12);
+    let cam = Camera::new(identity_extrinsics(), Box::new(standard_kb_model()));
+    assert!((1.0 - cam.edge_feather(320.0, 240.0 + 230.0, 0.0)).abs() < 1e-12);
+    assert!((1.0 - cam.edge_feather(320.0 + 239.0, 240.0, -5.0)).abs() < 1e-12);
 }
 
 #[test]
@@ -205,21 +205,24 @@ fn kb_explicit_fisheye_radius_is_forwarded_to_the_gate() {
     let mut p = kb_intrinsics(0.0, 0.0, 0.0, 0.0);
     p.fisheye_radius = 300.0;
     let model = make_camera_model("kb", &CameraModelParams::Kb(p)).expect("kb model");
-    assert!((300.0 - model.fisheye_circle_radius()).abs() < 1e-9);
+    let cam = Camera::new(identity_extrinsics(), model);
+    assert!(cam.inside_fisheye_circle(320.0 + 300.0 - 1e-6, 240.0));
+    assert!(!cam.inside_fisheye_circle(320.0 + 300.0 + 1e-6, 240.0));
 }
 
 #[test]
 fn kb_zero_radius_uses_the_auto_inscribed_circle() {
     let model = make_camera_model("kb", &CameraModelParams::Kb(kb_intrinsics(0.0, 0.0, 0.0, 0.0)))
         .expect("kb model");
-    assert!((240.0 - model.fisheye_circle_radius()).abs() < 1e-9);
+    let cam = Camera::new(identity_extrinsics(), model);
+    assert!(cam.inside_fisheye_circle(320.0 + 240.0 - 1e-6, 240.0));
+    assert!(!cam.inside_fisheye_circle(320.0 + 240.0 + 1e-6, 240.0));
 }
 
 #[test]
-fn gating_matches_hand_formula_bit_exact_for_model_and_camera() {
+fn gating_matches_hand_formula_bit_exact() {
     let mut p = kb_intrinsics(0.0, 0.0, 0.0, 0.0);
     p.fisheye_radius = 300.0;
-    let model = make_camera_model("kb", &CameraModelParams::Kb(p.clone())).expect("kb model");
     let cam = Camera::new(identity_extrinsics(), Box::new(make_kb_model(
         p.width, p.height, p.fx, p.fy, p.cx, p.cy, p.k1, p.k2, p.k3, p.k4, p.fisheye_radius,
     )));
@@ -246,14 +249,8 @@ fn gating_matches_hand_formula_bit_exact_for_model_and_camera() {
     ];
     for uv in samples {
         let circle_expected = inside(uv[0], uv[1]);
-        assert_eq!(circle_expected, model.inside_fisheye_circle(uv[0], uv[1]), "{uv:?}");
         assert_eq!(circle_expected, cam.inside_fisheye_circle(uv[0], uv[1]), "{uv:?}");
         let feather_expected = feather(uv[0], uv[1]).to_bits();
-        assert_eq!(
-            feather_expected,
-            model.edge_feather(uv[0], uv[1], 40.0).to_bits(),
-            "{uv:?}"
-        );
         assert_eq!(
             feather_expected,
             cam.edge_feather(uv[0], uv[1], 40.0).to_bits(),

@@ -112,18 +112,18 @@ fn scene_data_packs_the_bowl_mesh_and_index_buffer() {
     let model = BowlModel::new(&params, &cameras);
 
     let scene = SceneData::from_bowl_model(&model);
-    assert_eq!(model.vertex_count(), scene.vertices.len());
-    assert_eq!(model.triangle_count() * 3, scene.indices.len());
+    assert_eq!(model.mesh().vertex_count(), scene.vertices.len());
+    assert_eq!(model.mesh().triangle_count() * 3, scene.indices.len());
     assert_eq!(2, scene.num_cameras);
 
-    for (i, tri) in (0..model.triangle_count()).map(|t| model.triangle(t)).enumerate() {
+    for (i, tri) in (0..model.mesh().triangle_count()).map(|t| model.mesh().triangle(t)).enumerate() {
         assert_eq!(tri[0] as u32, scene.indices[i * 3]);
         assert_eq!(tri[1] as u32, scene.indices[i * 3 + 1]);
         assert_eq!(tri[2] as u32, scene.indices[i * 3 + 2]);
     }
 
     // Positions go through the basis conversion: `(x, y, z) -> (x, z, -y)`.
-    let v = model.vertex(0);
+    let v = model.mesh().vertex(0);
     assert_eq!(v[0] as f32, scene.vertices[0].position[0]);
     assert_eq!(v[2] as f32, scene.vertices[0].position[1]);
     assert_eq!(-v[1] as f32, scene.vertices[0].position[2]);

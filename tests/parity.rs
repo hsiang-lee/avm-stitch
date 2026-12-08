@@ -10,7 +10,7 @@ use avm_stitch::bowl::BowlModel;
 use avm_stitch::calibration::Calibration;
 use avm_stitch::render::{
     load_camera_image, render_all_views_with, RenderError, RenderSize, SceneData, ViewSpec,
-    BACKGROUND_CLEAR,
+    to_render_basis, BACKGROUND_CLEAR,
 };
 
 const WIDTH: u32 = 960;
@@ -32,23 +32,22 @@ fn fixture_dir() -> PathBuf {
     workspace_path("tests/fixtures/parity/data_4")
 }
 
-/// VCS -> y-up render basis, the same remap the renderer applies.
-fn to_render_basis(p: [f64; 3]) -> [f32; 3] {
-    [p[0] as f32, p[2] as f32, -p[1] as f32]
-}
-
 fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
+    let basis = |p: [f64; 3]| to_render_basis(p).map(|v| v as f32);
     let calibration = Calibration::load_from_path(data_dir.join("calibration.json"))
         .expect("calibration.json must load");
     let bowl = calibration.bowl_params();
     let model = BowlModel::new(&bowl, &calibration.cameras);
 
     let images: Vec<_> = calibration
-        .image_files
+        .cameras
         .iter()
-        .map(|name| load_camera_image(data_dir.join(name)).expect("camera image must load"))
+        .map(|camera| {
+            load_camera_image(data_dir.join(camera.image_file()))
+                .expect("camera image must load")
+        })
         .collect();
-    let scene = SceneData::from_bowl_model(&model).with_camera_images(images);
+    let scene = SceneData::from_bowl_model(&model);
 
     let poses = bowl.default_view_poses();
     let max_eye = poses
@@ -69,9 +68,9 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
         .iter()
         .map(|pose| {
             ViewSpec::look_at(
-                to_render_basis(pose.position),
-                to_render_basis(pose.target),
-                to_render_basis(pose.up),
+                basis(pose.position),
+                basis(pose.target),
+                basis(pose.up),
                 pose.fovy_deg as f32,
                 WIDTH as f32 / HEIGHT as f32,
                 clip.near as f32,
@@ -80,8 +79,14 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
         })
         .collect();
 
-    let frames = render_all_views_with(&scene, &views, RenderSize::new(WIDTH, HEIGHT), BACKGROUND_CLEAR)
-        .unwrap_or_else(|error| match error {
+    let frames = render_all_views_with(
+        &scene,
+        &images,
+        &views,
+        RenderSize::new(WIDTH, HEIGHT),
+        BACKGROUND_CLEAR,
+    )
+    .unwrap_or_else(|error| match error {
             RenderError::NoAdapter => panic!("parity test requires a GPU adapter"),
             other => panic!("parity render failed: {other}"),
         });

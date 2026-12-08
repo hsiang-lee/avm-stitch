@@ -3,6 +3,7 @@
 use nalgebra::Vector3;
 
 use crate::bowl::blend::BlendWeightsCalculator;
+use crate::bowl::mesh::Mesh;
 use crate::bowl::params::BowlParams;
 use crate::camera::{Camera, DEFAULT_EDGE_FEATHER_PX};
 
@@ -23,46 +24,22 @@ impl BakedVertex {
 
 #[derive(Clone, Debug)]
 pub struct BowlModel {
-    vertices: Vec<[f64; 3]>,
-    normals: Vec<[f64; 3]>,
-    triangles: Vec<[usize; 3]>,
+    mesh: Mesh,
     baked_vertices: Vec<BakedVertex>,
 }
 
 impl BowlModel {
     pub fn new(params: &BowlParams, cameras: &[Camera]) -> Self {
         let mesh = params.generate_block_boat_mesh();
-        let baked_vertices = bake_vertices(&mesh.vertices, cameras, params.car_center());
+        let baked_vertices = bake_vertices(&mesh, cameras, params.car_center());
         Self {
-            vertices: mesh.vertices,
-            normals: mesh.normals,
-            triangles: mesh.triangles,
+            mesh,
             baked_vertices,
         }
     }
 
-    pub fn vertex_count(&self) -> usize {
-        self.vertices.len()
-    }
-
-    pub fn vertex(&self, i: usize) -> &[f64; 3] {
-        &self.vertices[i]
-    }
-
-    pub fn normal_count(&self) -> usize {
-        self.normals.len()
-    }
-
-    pub fn normal(&self, i: usize) -> &[f64; 3] {
-        &self.normals[i]
-    }
-
-    pub fn triangle_count(&self) -> usize {
-        self.triangles.len()
-    }
-
-    pub fn triangle(&self, i: usize) -> [usize; 3] {
-        self.triangles[i]
+    pub fn mesh(&self) -> &Mesh {
+        &self.mesh
     }
 
     pub fn baked_num_cameras(&self) -> usize {
@@ -92,18 +69,18 @@ impl BowlModel {
 /// Project every mesh vertex into every camera and normalize the edge-gated
 /// blend weights (D3 fallback included).
 fn bake_vertices(
-    vertices: &[[f64; 3]],
+    mesh: &Mesh,
     cameras: &[Camera],
     car_center: [f64; 2],
 ) -> Vec<BakedVertex> {
     let num_cameras = cameras.len();
-    let mut baked_vertices = vec![BakedVertex::new(num_cameras); vertices.len()];
+    let mut baked_vertices = vec![BakedVertex::new(num_cameras); mesh.vertex_count()];
     let blend_calculator = BlendWeightsCalculator::new(cameras, car_center);
     let mut edge_factors = vec![0.0; num_cameras];
 
-    for (vertex_index, world_position) in vertices.iter().enumerate() {
+    for (vertex_index, baked_vertex) in baked_vertices.iter_mut().enumerate() {
+        let world_position = mesh.vertex(vertex_index);
         let blend_weights = blend_calculator.weights_for(*world_position);
-        let baked_vertex = &mut baked_vertices[vertex_index];
 
         for (camera_index, camera) in cameras.iter().enumerate() {
             let camera_point = camera.extrinsics().to_camera(Vector3::new(

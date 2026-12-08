@@ -19,10 +19,12 @@ was left alone, and the condition that should trigger the work.
 
 ## Camera-model parameters are data clumps and diverge per model
 
-- **Where**: `src/camera/model.rs:40-56` (`CameraModelBase::new`),
-  `:118-123` (`project_points` triple), `:189-273` (`KbParams` / `LutParams` /
-  `OcamParams`). Each model repeats `(width, height, cx, cy)` with a different
-  field order and the batch projections repeat the `(points, uv, valid)` triple.
+- **Where**: `src/camera/model/base.rs` (`CameraModelBase`, `pub(crate)`),
+  `src/camera/model/mod.rs:61` (`project_points` signature), and
+  `KbParams` / `LutParams` / `OcamParams` in `src/camera/model/kb.rs`,
+  `lut.rs`, `ocam.rs`. Each model repeats `(width, height, cx, cy)` with a
+  different field order and the batch projections repeat the `(points, uv,
+  valid)` triple.
 - **Why deferred**: the three models mirror the reference behaviour exactly and
   the public structs are deserialised from calibration JSON; a shared geometry
   struct is a schema decision, not a mechanical refactor.
@@ -82,20 +84,6 @@ was left alone, and the condition that should trigger the work.
   duplication is stable and cheap in the meantime.
 - **When to handle**: when a helper changes twice, or a third consumer appears.
 
-## The VCS → render-basis remap is written four times
-
-- **Where**: `src/render/vertex.rs:42-47` (`position` and `normal`),
-  `src/render/controller.rs:11-14`, `src/engine.rs:98-100`, plus the copies in
-  `tests/parity.rs` and `tests/offscreen.rs`. All implement
-  `(x, y, z) -> (x, z, -y)`; `controller.rs` even carries a comment saying it is
-  "the same remap as the renderer".
-- **Why deferred**: before B5 these lived in three different crates, which was
-  the reason for the copies. The merge makes one shared function possible, but
-  two of the copies return `f32` and one `f64`, and touching the render path in
-  a move-only batch would have mixed concerns.
-- **When to handle**: the next change to the render basis or vertex packing; at
-  that point fold all four into one function with a documented unit.
-
 ## The engine exposes test-only accessors
 
 - **Where**: `src/engine.rs:197` (`is_configured`) and `:201`
@@ -138,13 +126,3 @@ was left alone, and the condition that should trigger the work.
   neutral refactor of `src/engine.rs`, not part of a move-only batch.
 - **When to handle**: when validation grows a rule that a GPU-less consumer
   (a calibration checker, the CLI) should enforce.
-
-## The two binaries duplicate the data-directory default and argument parsing
-
-- **Where**: `src/bin/avm-cli.rs:7` and
-  `examples/avm_viewer.rs:9` (`DEFAULT_DATA_DIR`), plus each
-  binary's positional/flag loop.
-- **Why deferred**: the two CLIs deliberately differ (one rejects `--windowed`
-  with a pointer to the other), and the shared surface is a single constant.
-- **When to handle**: when a third entry point appears or the flags grow beyond
-  `--frames`/`--screenshot`.

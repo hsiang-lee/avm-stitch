@@ -1,7 +1,7 @@
 mod common;
 
 use avm_stitch::camera::{
-    make_camera_model, CameraModelParams, KbParams, LutParams, ModelError,
+    make_camera_model, Camera, CameraModelParams, KbParams, LutParams, ModelError,
 };
 
 fn kb_params(width: i32, height: i32) -> KbParams {
@@ -20,8 +20,9 @@ fn kb_params(width: i32, height: i32) -> KbParams {
 fn kb_returns_model_with_image_dimensions() {
     let params = CameraModelParams::Kb(kb_params(640, 480));
     let model = make_camera_model("kb", &params).expect("kb model");
-    assert_eq!(640, model.width());
-    assert_eq!(480, model.height());
+    let cam = Camera::new(common::identity_extrinsics(), model);
+    assert_eq!(640, cam.width());
+    assert_eq!(480, cam.height());
 }
 
 #[test]

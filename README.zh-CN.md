@@ -66,7 +66,7 @@ AVM 系统在车辆四周安装 N 路鱼眼相机（FOV 通常 > 180°），相�
 | `render` | `render` 模块（wgpu 离屏路径、WGSL shader、顶点打包、纹理回读）与 `engine` | `wgpu`、`naga`、`bytemuck`、`pollster`、`image` |
 | `viewer` | `render::windowed` 与 `avm_viewer` 示例 | `winit` |
 
-`default = ["render", "viewer"]`；`avm-cli` 二进制两个 feature 都不需要。
+`default = ["render", "viewer"]`。
 
 ```
 src/lib.rs               模块根
@@ -78,7 +78,6 @@ src/angle_utils.rs       角度工具
 src/engine.rs            StitchEngine                     #[cfg(feature = "render")]
 src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
 src/render/windowed.rs   交互窗口                          #[cfg(feature = "viewer")]
-src/bin/avm-cli.rs       统计 CLI（只用核心模块）
 examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
 tests/*.rs               集成测试
 tests/fixtures/parity/   对拍参考图
@@ -123,7 +122,8 @@ tests/fixtures/parity/   对拍参考图
 
 同一公式覆盖轿车与轮船：仓库自带 5.27 m 轿车（`data_4`）与 211.58 m 轮船（`data_8`）样例。
 
-`avm_stitch::bowl::BowlModel::new(params, cameras)` 在构造函数里建网格并完成烘焙，不存在半初始化状态。访问器按索引提供（`vertex_count` / `baked_vertex` / `triangle_count`），内部布局保持私有。
+`avm_stitch::bowl::BowlModel::new(params, cameras)` 在构造函数里建网格并完成烘焙，不存在半初始化状态。
+网格通过 `model.mesh()` 读取（`model.mesh().vertex_count()`、`model.mesh().vertex(i)`、`model.mesh().normal(i)`、`model.mesh().triangle_count()`、`model.mesh().triangle(i)`），逐顶点的烘焙结果在模型本身上读取（`model.baked_vertex(i)`、`model.baked_num_cameras()`、`model.has_visible_vertices()`），内部布局保持私有。
 
 ## 4. 烘焙
 
@@ -143,10 +143,9 @@ tests/fixtures/parity/   对拍参考图
 
 ## 5. 相机模型
 
-`avm_stitch::camera::CameraModel` 是三种鱼眼模型共享的 trait：
+`avm_stitch::camera::CameraModel` 是三种鱼眼模型共享的投影 trait：批量投影与单点投影分别由 `project_points` 与 `project_camera_point` 提供。
 
-- 批量与单点投影：`project_points`、`project_camera_point`。
-- 门控：`fisheye_circle_radius`、`inside_fisheye_circle`、`edge_feather(u, v, feather_px = 40.0)`。
+鱼眼门控查询在 `Camera` 上，而不在模型上：`Camera::inside_fisheye_circle(u, v)` 与 `Camera::edge_feather(u, v, feather_px)`（烘焙使用 40 px）。有效圆半径属于 crate 内部量，不在公开面。
 
 `edge_feather` 是硬门限而非软衰减：鱼眼图像暗边是纯黑，插值无法恢复，因此圆边缘 `feather_px` 内的像素直接返回 0。
 
@@ -267,17 +266,15 @@ triangulate_depth(dir_a_world, origin_a, dir_b_world, origin_b) -> f64;
 cargo build
 cargo test
 
-# 标定统计：不需要 GPU，也不需要显示环境
-cargo run --bin avm-cli -- examples/data_4
-
-# 同样的统计，但完全不编译 GPU 栈
-cargo run --no-default-features --bin avm-cli -- examples/data_4
+# 仅构建库、不编译 GPU 栈：不需要 GPU，也不需要显示环境
+cargo build --no-default-features
+cargo test --no-default-features
 
 # 交互窗口：需要显示环境（X11 或 Wayland）
 cargo run --example avm_viewer -- examples/data_4
 ```
 
-`avm-cli` 打印相机、派生碗参数、网格规模与烘焙权重范围。`avm_viewer` 示例以 1280×720 打开同一场景的 home 视角；左键拖动旋转，右键拖动缩放（dolly），中键拖动平移，滚轮缩放。
+`avm_viewer` 示例以 1280×720 打开同一场景的 home 视角；左键拖动旋转，右键拖动缩放（dolly），中键拖动平移，滚轮缩放。
 
 脚本化运行支持：
 

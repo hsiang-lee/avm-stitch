@@ -2,7 +2,7 @@
 
 use thiserror::Error;
 
-use crate::render::renderer::RenderSize;
+use crate::render::target::RenderSize;
 
 /// Failure while copying a texture back to CPU memory.
 #[derive(Debug, Error)]
@@ -18,13 +18,14 @@ impl ReadbackError {
 /// A staging buffer sized for one `size` texture, carrying the padded row
 /// layout wgpu requires for `copy_texture_to_buffer` plus the unpad on read.
 pub struct TextureReadback {
+    device: wgpu::Device,
     buffer: wgpu::Buffer,
     padded_bytes_per_row: u32,
     size: RenderSize,
 }
 
 impl TextureReadback {
-    pub fn new(device: &wgpu::Device, size: RenderSize) -> Self {
+    pub(crate) fn new(device: wgpu::Device, size: RenderSize) -> Self {
         let unpadded = size.width * 4;
         let padded_bytes_per_row =
             unpadded.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
@@ -36,6 +37,7 @@ impl TextureReadback {
             mapped_at_creation: false,
         });
         Self {
+            device,
             buffer,
             padded_bytes_per_row,
             size,
@@ -69,27 +71,18 @@ impl TextureReadback {
 
     /// Maps the copied texture and returns its pixels in RGBA channel order,
     /// keeping the source alpha channel.
-    pub fn read(
-        &self,
-        device: &wgpu::Device,
-        format: wgpu::TextureFormat,
-    ) -> Result<Vec<u8>, ReadbackError> {
-        self.read_with_alpha(device, format, false)
+    pub fn read(&self, format: wgpu::TextureFormat) -> Result<Vec<u8>, ReadbackError> {
+        self.read_with_alpha(format, false)
     }
 
     /// Like [`Self::read`], but forces an opaque alpha channel, which is what a
     /// presented surface needs for a screenshot.
-    pub fn read_opaque(
-        &self,
-        device: &wgpu::Device,
-        format: wgpu::TextureFormat,
-    ) -> Result<Vec<u8>, ReadbackError> {
-        self.read_with_alpha(device, format, true)
+    pub fn read_opaque(&self, format: wgpu::TextureFormat) -> Result<Vec<u8>, ReadbackError> {
+        self.read_with_alpha(format, true)
     }
 
     fn read_with_alpha(
         &self,
-        device: &wgpu::Device,
         format: wgpu::TextureFormat,
         opaque: bool,
     ) -> Result<Vec<u8>, ReadbackError> {
@@ -99,7 +92,7 @@ impl TextureReadback {
             .map_async(wgpu::MapMode::Read, move |result| {
                 let _ = sender.send(result);
             });
-        device
+        self.device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(ReadbackError::new)?;
         receiver

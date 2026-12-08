@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::calibration::Calibration;
-use avm_stitch::render::ViewerOptions;
+use avm_stitch::render::{load_camera_image, OrbitController, SceneData, ViewerOptions, WindowApp};
 
 const DEFAULT_DATA_DIR: &str = "examples/data_8";
 
@@ -68,8 +68,16 @@ fn parse_args() -> Result<Args, String> {
 fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     let json_path = args.data_dir.join("calibration.json");
     let calibration = Calibration::load_from_path(&json_path)?;
-    let model = BowlModel::new(&calibration.bowl_params(), &calibration.cameras);
+    let bowl = calibration.bowl_params();
+    let model = BowlModel::new(&bowl, &calibration.cameras);
+    let images = calibration
+        .cameras
+        .iter()
+        .map(|camera| load_camera_image(args.data_dir.join(camera.image_file())))
+        .collect::<Result<Vec<_>, _>>()?;
+    let scene = SceneData::from_bowl_model(&model);
+    let controller = OrbitController::from_home(&bowl);
     println!("Controls:  LMB=rotate  RMB=zoom  MMB=pan");
-    avm_stitch::render::run_windowed(&args.data_dir, &calibration, &model, &args.options)?;
+    WindowApp::new(scene, images, controller, args.options)?.run()?;
     Ok(())
 }

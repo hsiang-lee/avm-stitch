@@ -7,7 +7,7 @@ use avm_stitch::bowl::{BowlModel, BowlParams};
 use avm_stitch::camera::{make_camera_model, Camera, CameraExtrinsics, CameraModelParams, KbParams};
 use avm_stitch::{Matrix3, Vector3};
 use avm_stitch::render::vertex::{PackedVertex, MAX_CAMERAS};
-use avm_stitch::render::{render_all_views, render_all_views_with, RenderError, RenderSize, SceneData, ViewSpec};
+use avm_stitch::render::{render_all_views, render_all_views_with, RenderError, RenderSize, SceneData, to_render_basis, ViewSpec};
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
@@ -67,7 +67,7 @@ fn bowl_model() -> BowlModel {
     BowlModel::new(&params, &cameras)
 }
 
-fn bowl_scene(model: &BowlModel) -> SceneData {
+fn bowl_scene(model: &BowlModel) -> (SceneData, Vec<image::RgbaImage>) {
     let images = (0..4)
         .map(|i| {
             image::RgbaImage::from_pixel(
@@ -77,7 +77,7 @@ fn bowl_scene(model: &BowlModel) -> SceneData {
             )
         })
         .collect();
-    SceneData::from_bowl_model(model).with_camera_images(images)
+    (SceneData::from_bowl_model(model), images)
 }
 
 /// Screen-covering triangle in the y-up render basis, seen from above.
@@ -89,20 +89,23 @@ fn covering_triangle() -> [PackedVertex; 3] {
     vertices
 }
 
-fn triangle_scene(weight: [f32; 4], num_cameras: usize) -> SceneData {
+fn triangle_scene(weight: [f32; 4], num_cameras: usize) -> (SceneData, Vec<image::RgbaImage>) {
     let mut vertices = covering_triangle();
     for vertex in &mut vertices {
         vertex.uv[0] = [0.5, 0.5, 0.0, 0.0];
         vertex.weights[0] = weight;
     }
-    SceneData {
-        vertices: vertices.to_vec(),
-        indices: vec![0, 1, 2],
-        num_cameras,
-        camera_images: (0..num_cameras)
-            .map(|_| image::RgbaImage::from_pixel(64, 48, image::Rgba([40, 20, 200, 255])))
-            .collect(),
-    }
+    let images = (0..num_cameras)
+        .map(|_| image::RgbaImage::from_pixel(64, 48, image::Rgba([40, 20, 200, 255])))
+        .collect();
+    (
+        SceneData {
+            vertices: vertices.to_vec(),
+            indices: vec![0, 1, 2],
+            num_cameras,
+        },
+        images,
+    )
 }
 
 /// A view whose near plane starts behind the bowl, so every vertex is clipped.
@@ -140,22 +143,24 @@ fn top_down_view() -> ViewSpec {
 /// Renders the views, or returns `None` when the machine has no adapter.
 fn render_views(
     scene: &SceneData,
+    images: &[image::RgbaImage],
     views: &[ViewSpec],
     clear: [f64; 4],
 ) -> Option<Vec<Vec<u8>>> {
-    render_views_at(scene, views, RenderSize::new(WIDTH, HEIGHT), clear)
+    render_views_at(scene, images, views, RenderSize::new(WIDTH, HEIGHT), clear)
 }
 
 /// Renders at an explicit size, or returns `None` when the machine has no
 /// adapter.
 fn render_views_at(
     scene: &SceneData,
+    images: &[image::RgbaImage],
     views: &[ViewSpec],
     size: RenderSize,
     clear: [f64; 4],
 ) -> Option<Vec<Vec<u8>>> {
     let _gpu = gpu_lock();
-    match render_all_views_with(scene, views, size, clear) {
+    match render_all_views_with(scene, images, views, size, clear) {
         Ok(frames) => Some(frames),
         Err(RenderError::NoAdapter) => {
             eprintln!("skipping offscreen check: no wgpu adapter available");
@@ -165,8 +170,8 @@ fn render_views_at(
     }
 }
 
-fn render_single(scene: &SceneData) -> Option<Vec<u8>> {
-    render_views(scene, &[top_down_view()], [0.0, 0.0, 0.0, 1.0])
+fn render_single(scene: &SceneData, images: &[image::RgbaImage]) -> Option<Vec<u8>> {
+    render_views(scene, images, &[top_down_view()], [0.0, 0.0, 0.0, 1.0])
         .map(|mut frames| frames.remove(0))
 }
 
@@ -191,7 +196,7 @@ fn is_black(pixel: [u8; 4]) -> bool {
 #[test]
 fn bowl_cameras_bake_visible_vertices() {
     let model = bowl_model();
-    let visible = (0..model.vertex_count())
+    let visible = (0..model.mesh().vertex_count())
         .filter(|i| model.baked_vertex(*i).weight.iter().any(|w| *w > 0.001))
         .count();
     assert!(
@@ -203,12 +208,12 @@ fn bowl_cameras_bake_visible_vertices() {
 #[test]
 fn renders_every_view_or_skips_without_adapter() {
     let model = bowl_model();
-    let scene = bowl_scene(&model);
+    let (scene, images) = bowl_scene(&model);
     // The second view is frustum-clipped empty, so a renderer that reuses the
     // first view's matrix for every frame cannot pass both assertions.
     let views = vec![top_down_view(), clipped_view()];
 
-    if let Some(frames) = render_views(&scene, &views, [0.0, 0.0, 0.0, 1.0]) {
+    if let Some(frames) = render_views(&scene, &images, &views, [0.0, 0.0, 0.0, 1.0]) {
         {
             assert_eq!(views.len(), frames.len());
             for frame in &frames {
@@ -232,8 +237,8 @@ fn renders_every_view_or_skips_without_adapter() {
 
 #[test]
 fn bowl_frame_has_non_black_pixels_in_the_centre_region() {
-    let scene = bowl_scene(&bowl_model());
-    let Some(frame) = render_single(&scene) else {
+    let (scene, images) = bowl_scene(&bowl_model());
+    let Some(frame) = render_single(&scene, &images) else {
         return;
     };
 
@@ -260,8 +265,8 @@ fn bowl_frame_has_non_black_pixels_in_the_centre_region() {
 
 #[test]
 fn weighted_camera_layer_color_reaches_the_framebuffer() {
-    let scene = triangle_scene([1.0, 0.0, 0.0, 0.0], 1);
-    let Some(frame) = render_single(&scene) else {
+    let (scene, images) = triangle_scene([1.0, 0.0, 0.0, 0.0], 1);
+    let Some(frame) = render_single(&scene, &images) else {
         return;
     };
     let [r, g, b, a] = center_pixel(&frame);
@@ -270,8 +275,8 @@ fn weighted_camera_layer_color_reaches_the_framebuffer() {
 
 #[test]
 fn weight_scales_the_sampled_layer_color() {
-    let scene = triangle_scene([0.5, 0.0, 0.0, 0.0], 1);
-    let Some(frame) = render_single(&scene) else {
+    let (scene, images) = triangle_scene([0.5, 0.0, 0.0, 0.0], 1);
+    let Some(frame) = render_single(&scene, &images) else {
         return;
     };
     let [r, g, b, _] = center_pixel(&frame);
@@ -283,8 +288,8 @@ fn weight_scales_the_sampled_layer_color() {
 #[test]
 fn weights_below_the_hard_gate_are_ignored() {
     // 0.0009 < WEIGHT_MIN (0.001): the layer must not contribute anything.
-    let scene = triangle_scene([0.0009, 0.0, 0.0, 0.0], 1);
-    let Some(frame) = render_single(&scene) else {
+    let (scene, images) = triangle_scene([0.0009, 0.0, 0.0, 0.0], 1);
+    let Some(frame) = render_single(&scene, &images) else {
         return;
     };
     assert_eq!([0, 0, 0, 255], center_pixel(&frame));
@@ -292,8 +297,8 @@ fn weights_below_the_hard_gate_are_ignored() {
 
 #[test]
 fn zero_camera_count_disables_every_layer() {
-    let scene = triangle_scene([1.0, 0.0, 0.0, 0.0], 0);
-    let Some(frame) = render_single(&scene) else {
+    let (scene, images) = triangle_scene([1.0, 0.0, 0.0, 0.0], 0);
+    let Some(frame) = render_single(&scene, &images) else {
         return;
     };
     assert_eq!([0, 0, 0, 255], center_pixel(&frame));
@@ -305,9 +310,8 @@ fn empty_scene_is_rejected() {
         vertices: Vec::new(),
         indices: Vec::new(),
         num_cameras: 0,
-        camera_images: Vec::new(),
     };
-    let err = render_all_views(&empty, &[top_down_view()], RenderSize::new(WIDTH, HEIGHT))
+    let err = render_all_views(&empty, &[], &[top_down_view()], RenderSize::new(WIDTH, HEIGHT))
         .expect_err("empty scene must fail");
     assert!(matches!(err, RenderError::EmptyScene));
 
@@ -316,21 +320,25 @@ fn empty_scene_is_rejected() {
         vertices: covering_triangle().to_vec(),
         indices: Vec::new(),
         num_cameras: 0,
-        camera_images: Vec::new(),
     };
-    let err = render_all_views(&vertices_only, &[top_down_view()], RenderSize::new(WIDTH, HEIGHT))
-        .expect_err("vertices without indices must fail");
+    let err = render_all_views(
+        &vertices_only,
+        &[],
+        &[top_down_view()],
+        RenderSize::new(WIDTH, HEIGHT),
+    )
+    .expect_err("vertices without indices must fail");
     assert!(matches!(err, RenderError::EmptyScene));
 }
 
 #[test]
 fn more_cameras_than_the_packed_layout_is_rejected() {
-    let mut scene = triangle_scene([1.0, 0.0, 0.0, 0.0], 1);
+    let (mut scene, _) = triangle_scene([1.0, 0.0, 0.0, 0.0], 1);
     scene.num_cameras = MAX_CAMERAS + 1;
-    scene.camera_images = (0..=MAX_CAMERAS)
+    let images: Vec<_> = (0..=MAX_CAMERAS)
         .map(|_| image::RgbaImage::from_pixel(64, 48, image::Rgba([40, 20, 200, 255])))
         .collect();
-    let err = render_all_views(&scene, &[top_down_view()], RenderSize::new(WIDTH, HEIGHT))
+    let err = render_all_views(&scene, &images, &[top_down_view()], RenderSize::new(WIDTH, HEIGHT))
         .expect_err("9 cameras must be rejected");
     assert!(
         matches!(err, RenderError::TooManyCameras { .. }),
@@ -340,9 +348,9 @@ fn more_cameras_than_the_packed_layout_is_rejected() {
 
 #[test]
 fn camera_image_count_must_match_num_cameras() {
-    let mut scene = triangle_scene([1.0, 0.0, 0.0, 0.0], 1);
+    let (mut scene, images) = triangle_scene([1.0, 0.0, 0.0, 0.0], 1);
     scene.num_cameras = 2;
-    let err = render_all_views(&scene, &[top_down_view()], RenderSize::new(WIDTH, HEIGHT))
+    let err = render_all_views(&scene, &images, &[top_down_view()], RenderSize::new(WIDTH, HEIGHT))
         .expect_err("missing camera layer must be rejected");
     assert!(
         matches!(err, RenderError::CameraImageCountMismatch { .. }),
@@ -383,6 +391,7 @@ fn every_camera_slot_samples_its_own_layer_and_uv_slot() {
         }
     }
 
+    let images: Vec<_> = (0..LAYERS).map(gradient_layer).collect();
     for camera in 0..LAYERS {
         let mut weighted = vertices;
         for vertex in &mut weighted {
@@ -392,9 +401,8 @@ fn every_camera_slot_samples_its_own_layer_and_uv_slot() {
             vertices: weighted.to_vec(),
             indices: vec![0, 1, 2],
             num_cameras: LAYERS,
-            camera_images: (0..LAYERS).map(gradient_layer).collect(),
         };
-        let Some(frame) = render_single(&scene) else {
+        let Some(frame) = render_single(&scene, &images) else {
             return;
         };
         assert_eq!(
@@ -425,14 +433,13 @@ fn corner_scene() -> SceneData {
         vertices: vertices.to_vec(),
         indices: vec![0, 1, 2],
         num_cameras: 0,
-        camera_images: Vec::new(),
     }
 }
 
 #[test]
 fn clear_colour_fills_the_background() {
     let clear = [30.0 / 255.0, 36.0 / 255.0, 50.0 / 255.0, 1.0];
-    let Some(frames) = render_views(&corner_scene(), &[screen_view()], clear) else {
+    let Some(frames) = render_views(&corner_scene(), &[], &[screen_view()], clear) else {
         return;
     };
     assert_eq!([30, 36, 50, 255], center_pixel(&frames[0]));
@@ -466,10 +473,9 @@ fn camera_image_row_zero_is_the_top_of_the_frame() {
         vertices: vertices.to_vec(),
         indices: vec![0, 1, 2, 1, 3, 2],
         num_cameras: 1,
-        camera_images: vec![image],
     };
 
-    let Some(frames) = render_views(&scene, &[screen_view()], [0.0, 0.0, 0.0, 1.0]) else {
+    let Some(frames) = render_views(&scene, &[image], &[screen_view()], [0.0, 0.0, 0.0, 1.0]) else {
         return;
     };
     let frame = &frames[0];
@@ -515,7 +521,7 @@ fn ship_cameras() -> Vec<Camera> {
         .collect()
 }
 
-fn ship_scene(bowl: &BowlParams) -> SceneData {
+fn ship_scene(bowl: &BowlParams) -> (SceneData, Vec<image::RgbaImage>) {
     const COLOURS: [[u8; 3]; 4] = [
         [255, 0, 0],
         [0, 255, 0],
@@ -533,17 +539,14 @@ fn ship_scene(bowl: &BowlParams) -> SceneData {
             )
         })
         .collect();
-    SceneData::from_bowl_model(&model).with_camera_images(images)
-}
-
-fn to_render_basis(p: [f64; 3]) -> [f32; 3] {
-    [p[0] as f32, p[2] as f32, -p[1] as f32]
+    (SceneData::from_bowl_model(&model), images)
 }
 
 /// The four default views. `clip_bowl` supplies the clip planes; this case only
 /// asserts the frame is not all background, so clip-plane scaling is covered
 /// separately by `clip_planes_ship_scale_cover_the_bowl`.
 fn default_view_specs(pose_bowl: &BowlParams, clip_bowl: &BowlParams) -> Vec<ViewSpec> {
+    let basis = |p: [f64; 3]| to_render_basis(p).map(|v| v as f32);
     let clip_poses = clip_bowl.default_view_poses();
     let max_eye = clip_poses.iter().fold(0.0f64, |max, pose| {
         let d = [
@@ -559,9 +562,9 @@ fn default_view_specs(pose_bowl: &BowlParams, clip_bowl: &BowlParams) -> Vec<Vie
         .iter()
         .map(|pose| {
             ViewSpec::look_at(
-                to_render_basis(pose.position),
-                to_render_basis(pose.target),
-                to_render_basis(pose.up),
+                basis(pose.position),
+                basis(pose.target),
+                basis(pose.up),
                 pose.fovy_deg as f32,
                 SHIP_WIDTH as f32 / SHIP_HEIGHT as f32,
                 clip.near as f32,
@@ -586,10 +589,11 @@ fn vivid_pixels(frame: &[u8]) -> usize {
 fn ship_scale_views_are_not_background() {
     let ship = ship_bowl();
     assert!(ship.outer_radius() > 450.0, "the fixture must be ship scale");
-    let scene = ship_scene(&ship);
+    let (scene, images) = ship_scene(&ship);
     let views = default_view_specs(&ship, &ship);
     let Some(frames) = render_views_at(
         &scene,
+        &images,
         &views,
         RenderSize::new(SHIP_WIDTH, SHIP_HEIGHT),
         [0.0, 0.0, 0.0, 1.0],

@@ -66,7 +66,7 @@ The repository is one Cargo package, `avm-stitch`, with feature flags instead of
 | `render` | the `render` module (wgpu offscreen path, WGSL shader, vertex packing, texture readback) and `engine` | `wgpu`, `naga`, `bytemuck`, `pollster`, `image` |
 | `viewer` | `render::windowed` and the `avm_viewer` example | `winit` |
 
-`default = ["render", "viewer"]`. The `avm-cli` binary needs neither feature.
+`default = ["render", "viewer"]`.
 
 ```
 src/lib.rs               module root
@@ -78,7 +78,6 @@ src/angle_utils.rs       angle helpers
 src/engine.rs            StitchEngine                    #[cfg(feature = "render")]
 src/render/              wgpu render path                 #[cfg(feature = "render")]
 src/render/windowed.rs   interactive window                #[cfg(feature = "viewer")]
-src/bin/avm-cli.rs       statistics CLI (core modules only)
 examples/avm_viewer.rs   interactive viewer                required-features = ["viewer"]
 tests/*.rs               integration tests
 tests/fixtures/parity/   reference images for the parity test
@@ -123,7 +122,8 @@ Height profile and footprint:
 
 The same formula covers cars and ships: the bundled sample data contains a 5.27 m car (`data_4`) and a 211.58 m ship (`data_8`).
 
-`avm_stitch::bowl::BowlModel::new(params, cameras)` builds the mesh and bakes it in the constructor. There is no half-initialized state. Accessors are index-based (`vertex_count` / `baked_vertex` / `triangle_count`), so the internal layout stays a private implementation detail.
+`avm_stitch::bowl::BowlModel::new(params, cameras)` builds the mesh and bakes it in the constructor. There is no half-initialized state.
+The mesh is read through `model.mesh()` (`model.mesh().vertex_count()`, `model.mesh().vertex(i)`, `model.mesh().normal(i)`, `model.mesh().triangle_count()`, `model.mesh().triangle(i)`), and the per-vertex bake on the model itself (`model.baked_vertex(i)`, `model.baked_num_cameras()`, `model.has_visible_vertices()`), so the internal layout stays a private implementation detail.
 
 ## 4. Bake
 
@@ -143,10 +143,9 @@ Per vertex the bake:
 
 ## 5. Camera models
 
-`avm_stitch::camera::CameraModel` is the trait shared by three fisheye models:
+`avm_stitch::camera::CameraModel` is the projection trait shared by three fisheye models: batch and single-point projection via `project_points` and `project_camera_point`.
 
-- Batch and single-point projection: `project_points`, `project_camera_point`.
-- Gating: `fisheye_circle_radius`, `inside_fisheye_circle`, `edge_feather(u, v, feather_px = 40.0)`.
+The fisheye gate is queried on `Camera`, not on the model: `Camera::inside_fisheye_circle(u, v)` and `Camera::edge_feather(u, v, feather_px)` (the bake uses 40 px). The effective-circle radius is crate-internal and not part of the public surface.
 
 `edge_feather` is a hard gate, not a soft falloff: the dark rim of a fisheye image is pure black, and interpolation cannot recover it, so pixels within `feather_px` of the circle edge return 0.
 
@@ -268,17 +267,15 @@ The package needs a Rust toolchain (edition 2021, rust-version 1.85) and, for re
 cargo build
 cargo test
 
-# calibration statistics: no GPU, no display
-cargo run --bin avm-cli -- examples/data_4
-
-# the same statistics with the GPU stack not compiled at all
-cargo run --no-default-features --bin avm-cli -- examples/data_4
+# CPU-only library: no GPU stack compiled, no display needed
+cargo build --no-default-features
+cargo test --no-default-features
 
 # interactive viewer: needs a display (X11 or Wayland)
 cargo run --example avm_viewer -- examples/data_4
 ```
 
-`avm-cli` prints the cameras, the derived bowl parameters, the mesh size and the baked weight range. The `avm_viewer` example opens a 1280×720 window showing the home view of the same scene; left drag rotates, right drag zooms (dolly), middle drag pans, and the wheel zooms.
+The `avm_viewer` example opens a 1280×720 window showing the home view of the same scene; left drag rotates, right drag zooms (dolly), middle drag pans, and the wheel zooms.
 
 For scripted runs the viewer accepts:
 

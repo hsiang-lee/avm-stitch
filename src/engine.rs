@@ -4,7 +4,8 @@
 use crate::bowl::{BowlModel, BowlParams};
 use crate::camera::Camera;
 use crate::render::{
-    render_all_views_with, RenderError, RenderSize, SceneData, ViewSpec, BACKGROUND_CLEAR,
+    render_all_views_with, to_render_basis, RenderError, RenderSize, SceneData, ViewSpec,
+    BACKGROUND_CLEAR,
 };
 use image::RgbaImage;
 use thiserror::Error;
@@ -13,8 +14,6 @@ use thiserror::Error;
 pub enum EngineError {
     #[error("StitchEngine::Configure: N must be in [1, 8], got {0}")]
     CameraCount(usize),
-    #[error("StitchEngine::Configure: camera {0} has no model (Camera.model is null)")]
-    MissingCameraModel(usize),
     #[error(
         "StitchEngine::Configure: all cameras must share the same image size; camera 0 is \
          {first_width}x{first_height}, camera {index} is {width}x{height}"
@@ -55,17 +54,11 @@ struct Configured {
     output: (u32, u32),
 }
 
-/// Validates in order: the first failing check wins, so the null-model gate
-/// stays ahead of the image-size comparison.
+/// Validates in order: the first failing check wins.
 fn validate(cameras: &[Camera], bowl: &BowlParams) -> Result<(), EngineError> {
     let count = cameras.len();
     if count == 0 || count > 8 {
         return Err(EngineError::CameraCount(count));
-    }
-    for (index, camera) in cameras.iter().enumerate() {
-        if !camera.is_valid() {
-            return Err(EngineError::MissingCameraModel(index));
-        }
     }
     let (first_width, first_height) = (cameras[0].width(), cameras[0].height());
     for (index, camera) in cameras.iter().enumerate().skip(1) {
@@ -94,13 +87,9 @@ fn validate(cameras: &[Camera], bowl: &BowlParams) -> Result<(), EngineError> {
     Ok(())
 }
 
-/// VCS -> y-up render basis.
-fn to_render_basis(p: [f64; 3]) -> [f32; 3] {
-    [p[0] as f32, p[2] as f32, -p[1] as f32]
-}
-
 fn build_views(bowl: &BowlParams, width: u32, height: u32) -> Vec<NamedView> {
     let poses = bowl.default_view_poses();
+    let basis = |p: [f64; 3]| to_render_basis(p).map(|v| v as f32);
     let max_eye = poses.iter().fold(0.0f64, |max, pose| {
         let d = [
             pose.position[0] - pose.target[0],
@@ -116,9 +105,9 @@ fn build_views(bowl: &BowlParams, width: u32, height: u32) -> Vec<NamedView> {
         .map(|pose| NamedView {
             name: pose.name.clone(),
             spec: ViewSpec::look_at(
-                to_render_basis(pose.position),
-                to_render_basis(pose.target),
-                to_render_basis(pose.up),
+                basis(pose.position),
+                basis(pose.target),
+                basis(pose.up),
                 pose.fovy_deg as f32,
                 aspect,
                 clip.near as f32,
@@ -171,12 +160,11 @@ impl StitchEngine {
             });
         }
 
-        let mut scene = configured.scene.clone();
-        scene.camera_images = images.to_vec();
         let (width, height) = configured.output;
         let specs: Vec<ViewSpec> = configured.views.iter().map(|view| view.spec).collect();
         let frames = render_all_views_with(
-            &scene,
+            &configured.scene,
+            images,
             &specs,
             RenderSize::new(width, height),
             BACKGROUND_CLEAR,

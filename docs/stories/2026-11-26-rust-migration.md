@@ -80,6 +80,7 @@
   `num_cameras <= 8` 且 `camera_images.len() == num_cameras`。
 - **A8 CLI 可跑**：`cargo run -p avm-cli -- examples/data_4` 打印相机数量、顶点数、
   三角形数、权重和区间；`data_8` 同样可用。
+  后续标注：`avm-cli` 已在后续提交中删除，该 AC 已撤销。
 - ~~**A9 C++ 零改动**：不修改 `src/`、`tests/`、`examples/`、CMake 文件；`git status`
   只出现新增 Rust 文件与故事文档。~~（历史约束；B4 已删除全部 C++ 源码与构建文件，`git ls-files`
   不再包含 `.cpp/.hpp/.h/.cc/.cxx/.cmake`）

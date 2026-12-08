@@ -2,11 +2,12 @@ use crate::camera::extrinsics::CameraExtrinsics;
 use crate::camera::model::CameraModel;
 use crate::camera::model::ModelError;
 
-#[derive(Default)]
 pub struct Camera {
     name: String,
     extrinsics: CameraExtrinsics,
-    model: Option<Box<dyn CameraModel>>,
+    model: Box<dyn CameraModel>,
+    /// Calibration image for this camera; empty when the camera has no image.
+    image_file: String,
 }
 
 impl Camera {
@@ -22,12 +23,18 @@ impl Camera {
         Self {
             name: name.into(),
             extrinsics,
-            model: Some(model),
+            model,
+            image_file: String::new(),
         }
     }
 
-    pub fn is_valid(&self) -> bool {
-        self.model.is_some()
+    pub fn with_image_file(mut self, file: impl Into<String>) -> Self {
+        self.image_file = file.into();
+        self
+    }
+
+    pub fn image_file(&self) -> &str {
+        &self.image_file
     }
 
     pub fn name(&self) -> &str {
@@ -38,26 +45,24 @@ impl Camera {
         &self.extrinsics
     }
 
-    pub fn model(&self) -> Option<&dyn CameraModel> {
-        self.model.as_deref()
+    pub fn model(&self) -> &dyn CameraModel {
+        &*self.model
     }
 
-    // Model accessors below panic unless `is_valid()`; `model()` is the
-    // fallible path.
     pub fn width(&self) -> i32 {
-        self.model_ref().width()
+        self.model.base().width()
     }
 
     pub fn height(&self) -> i32 {
-        self.model_ref().height()
+        self.model.base().height()
     }
 
     pub fn inside_fisheye_circle(&self, u: f64, v: f64) -> bool {
-        self.model_ref().inside_fisheye_circle(u, v)
+        self.model.base().inside_fisheye_circle(u, v)
     }
 
     pub fn edge_feather(&self, u: f64, v: f64, feather_px: f64) -> f64 {
-        self.model_ref().edge_feather(u, v, feather_px)
+        self.model.base().edge_feather(u, v, feather_px)
     }
 
     pub fn project_points(
@@ -66,7 +71,7 @@ impl Camera {
         out_uv: &mut [[f64; 2]],
         out_valid: &mut [u8],
     ) -> Result<(), ModelError> {
-        self.model_ref().project_points(cam_points, out_uv, out_valid)
+        self.model.project_points(cam_points, out_uv, out_valid)
     }
 
     /// Single-point forward projection: uv plus the `[0,width) x [0,height)`
@@ -77,11 +82,5 @@ impl Camera {
         self.project_points(&[p_cam], &mut uv, &mut valid)
             .expect("single-point projection uses equal-length slices");
         (uv[0], valid[0])
-    }
-
-    fn model_ref(&self) -> &dyn CameraModel {
-        self.model
-            .as_deref()
-            .expect("Camera: model accessor called on an invalid camera")
     }
 }
