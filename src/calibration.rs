@@ -93,8 +93,6 @@ pub enum CalibrationError {
 pub struct Calibration {
     pub car: CarSpec,
     pub cameras: Vec<Camera>,
-    /// Image file names, index-aligned with `cameras` (may be empty strings).
-    pub image_files: Vec<String>,
 }
 
 impl Calibration {
@@ -112,7 +110,6 @@ impl Calibration {
         }
 
         let mut cameras = Vec::with_capacity(file.cameras.len());
-        let mut image_files = Vec::with_capacity(file.cameras.len());
         for spec in &file.cameras {
             let params = KbParams {
                 width: spec.width,
@@ -137,14 +134,15 @@ impl Calibration {
                 spec.extrinsics.r,
                 spec.extrinsics.t,
             );
-            cameras.push(Camera::named(spec.name.clone(), extrinsics, model));
-            image_files.push(spec.image.clone());
+            cameras.push(
+                Camera::named(spec.name.clone(), extrinsics, model)
+                    .with_image_file(spec.image.clone()),
+            );
         }
 
         Ok(Self {
             car: file.car,
             cameras,
-            image_files,
         })
     }
 

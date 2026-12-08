@@ -2,6 +2,11 @@
 
 use nalgebra::{Matrix4, Point3};
 
+/// VCS (z-up) -> render basis (y-up): `(x, y, z) -> (x, z, -y)`.
+pub fn to_render_basis(p: [f64; 3]) -> [f64; 3] {
+    [p[0], p[2], -p[1]]
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewSpec {
     /// Column-major view-projection matrix, ready for the WGSL uniform.

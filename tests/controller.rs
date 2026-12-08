@@ -2,7 +2,7 @@
 //! The controller is pure math, so these run without a display or a GPU.
 
 use avm_stitch::bowl::{BowlParams, ClipPlanes, ViewPose};
-use avm_stitch::render::OrbitController;
+use avm_stitch::render::{to_render_basis, OrbitController};
 
 /// Local copies of the per-pixel sensitivities: a change in the production
 /// constants must fail these tests instead of moving the expectation with it.
@@ -13,10 +13,6 @@ const HOME_FOVY_DEG: f64 = 60.0;
 const HOME_NEAR: f64 = 2.0;
 const HOME_FAR: f64 = 50.0;
 const VIEWPORT_HEIGHT: u32 = 720;
-
-fn render_basis(p: [f64; 3]) -> [f64; 3] {
-    [p[0], p[2], -p[1]]
-}
 
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -101,8 +97,8 @@ fn home_camera_matches_the_home_view_pose() {
     let pose = bowl.home_view_pose();
     let controller = OrbitController::from_home(&bowl);
 
-    let eye = render_basis(pose.position);
-    let target = render_basis(pose.target);
+    let eye = to_render_basis(pose.position);
+    let target = to_render_basis(pose.target);
     assert!(close(controller.eye(), eye, 1e-12));
     assert!(close(controller.target(), target, 1e-12));
     assert!(close(controller.up(), [0.0, 1.0, 0.0], 1e-12));
@@ -209,15 +205,16 @@ fn pan_follows_the_camera_right_and_up_axes() {
 
 #[test]
 fn drag_mode_maps_left_right_and_middle() {
-    use avm_stitch::render::controller::{drag_mode, DragMode};
+    use avm_stitch::render::controller::{DragButtons, DragMode};
 
-    assert_eq!(Some(DragMode::Rotate), drag_mode(true, false, false));
-    assert_eq!(Some(DragMode::Zoom), drag_mode(false, true, false));
-    assert_eq!(Some(DragMode::Pan), drag_mode(false, false, true));
-    assert_eq!(None, drag_mode(false, false, false));
-    assert_eq!(Some(DragMode::Rotate), drag_mode(true, true, true));
+    let mode = |left, right, middle| DragButtons { left, right, middle }.mode();
+    assert_eq!(Some(DragMode::Rotate), mode(true, false, false));
+    assert_eq!(Some(DragMode::Zoom), mode(false, true, false));
+    assert_eq!(Some(DragMode::Pan), mode(false, false, true));
+    assert_eq!(None, mode(false, false, false));
+    assert_eq!(Some(DragMode::Rotate), mode(true, true, true));
     // Middle loses to right, the documented left > right > middle priority.
-    assert_eq!(Some(DragMode::Zoom), drag_mode(false, true, true));
+    assert_eq!(Some(DragMode::Zoom), mode(false, true, true));
 }
 
 #[test]

@@ -1,34 +1,32 @@
 //! wgpu render path shared by offscreen rendering and the interactive window.
 
 pub mod controller;
-pub mod device;
+mod error;
+mod gpu;
 pub mod image_source;
-pub mod offscreen;
-pub mod readback;
-pub mod renderer;
-pub mod scene;
-pub mod shader;
+mod offscreen;
+mod readback;
+mod scene;
+mod target;
 pub mod vertex;
-pub mod view;
+mod view;
 #[cfg(feature = "viewer")]
 pub mod windowed;
 
 pub use controller::OrbitController;
-pub use device::{create_instance, request_device};
+pub use error::RenderError;
+pub use gpu::{FrameRequest, Gpu, SHADER_SOURCE};
 pub use image_source::{load_camera_image, ImageError};
-pub use offscreen::{render_all_views, render_all_views_with, RenderError};
+pub use offscreen::{render_all_views, render_all_views_with};
 pub use readback::{ReadbackError, TextureReadback};
-pub use renderer::{
-    create_depth_view, GpuSceneRenderer, RenderSize, RenderTarget, CAMERA_FORMAT, DEPTH_FORMAT,
-};
 pub use scene::SceneData;
-pub use shader::SHADER_SOURCE;
+pub use target::{RenderSize, RenderTarget};
 pub use vertex::{
     PackedVertex, VertexAttributes, NUM_UV_SLOTS, NUM_WEIGHT_SLOTS, PACKED_VERTEX_SIZE,
 };
-pub use view::ViewSpec;
+pub use view::{to_render_basis, ViewSpec};
 #[cfg(feature = "viewer")]
-pub use windowed::{run_windowed, ViewerError, ViewerOptions, WINDOW_HEIGHT, WINDOW_WIDTH};
+pub use windowed::{ViewerError, ViewerOptions, WindowApp, WINDOW_HEIGHT, WINDOW_WIDTH};
 
 /// Background behind the bowl, RGB(30, 36, 50) with an opaque alpha. The parity
 /// fixtures were captured with exactly this value.

@@ -280,11 +280,14 @@ pub fn is_vertex_visible_to_camera(
     intr: &KbParams,
     extr: &CameraExtrinsics,
 ) -> bool {
-    let rep = make_kb_model(
-        intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, intr.k1, intr.k2, intr.k3,
-        intr.k4, intr.fisheye_radius,
+    let rep = Camera::new(
+        *extr,
+        Box::new(make_kb_model(
+            intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, intr.k1, intr.k2,
+            intr.k3, intr.k4, intr.fisheye_radius,
+        )),
     );
-    let uv = rep.project_camera_point(arr(extr.to_camera(vec3(p[0], p[1], p[2]))));
+    let (uv, _) = rep.project_point(arr(extr.to_camera(vec3(p[0], p[1], p[2]))));
     uv[0] >= 0.0
         && uv[0] < f64::from(rep.width())
         && uv[1] >= 0.0
@@ -297,11 +300,14 @@ pub fn is_vertex_baked_visible(
     intr: &KbParams,
     extr: &CameraExtrinsics,
 ) -> bool {
-    let rep = make_kb_model(
-        intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, intr.k1, intr.k2, intr.k3,
-        intr.k4, intr.fisheye_radius,
+    let rep = Camera::new(
+        *extr,
+        Box::new(make_kb_model(
+            intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, intr.k1, intr.k2,
+            intr.k3, intr.k4, intr.fisheye_radius,
+        )),
     );
-    let uv = rep.project_camera_point(arr(extr.to_camera(vec3(p[0], p[1], p[2]))));
+    let (uv, _) = rep.project_point(arr(extr.to_camera(vec3(p[0], p[1], p[2]))));
     is_vertex_visible_to_camera(p, intr, extr)
         && rep.edge_feather(uv[0], uv[1], 40.0) > 0.0
 }

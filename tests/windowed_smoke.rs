@@ -55,8 +55,8 @@ fn wait_with_deadline(mut child: Child, seconds: u64) -> Output {
     }
 }
 
-/// The viewer is an example, so it has no `CARGO_BIN_EXE_*` variable; it is
-/// launched through cargo. This is the cargo part of the argv, shared by the
+/// The viewer is an example, so cargo exposes no built-binary path for it; it
+/// is launched through cargo. This is the cargo part of the argv, shared by the
 /// direct and the `xvfb-run` invocation.
 const VIEWER_RUN_ARGS: [&str; 5] = ["run", "--quiet", "--example", "avm_viewer", "--"];
 
@@ -83,16 +83,17 @@ fn reference_frame(data_dir: &Path, size: RenderSize) -> Vec<u8> {
     let bowl = calibration.bowl_params();
     let model = BowlModel::new(&bowl, &calibration.cameras);
     let images = calibration
-        .image_files
+        .cameras
         .iter()
-        .map(|name| load_camera_image(data_dir.join(name)))
+        .map(|camera| load_camera_image(data_dir.join(camera.image_file())))
         .collect::<Result<Vec<_>, _>>()
         .expect("camera images must load");
-    let scene = SceneData::from_bowl_model(&model).with_camera_images(images);
+    let scene = SceneData::from_bowl_model(&model);
     let controller = OrbitController::from_home(&bowl);
     let view = controller.view_spec(size.width as f32 / size.height as f32);
     render_all_views_with(
         &scene,
+        &images,
         &[view],
         RenderSize::new(size.width, size.height),
         BACKGROUND_CLEAR,

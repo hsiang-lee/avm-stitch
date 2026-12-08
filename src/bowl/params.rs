@@ -1,5 +1,7 @@
 //! Bowl geometry parameters and block-boat mesh generation.
 
+use crate::bowl::mesh::Mesh;
+
 /// Outer radius of the calibrated reference bowl.
 pub const CALIBRATED_ANCHOR_OUTER_RADIUS: f64 = 12.6;
 
@@ -16,13 +18,6 @@ pub struct ViewPose {
 pub struct ClipPlanes {
     pub near: f64,
     pub far: f64,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Mesh {
-    pub vertices: Vec<[f64; 3]>,
-    pub normals: Vec<[f64; 3]>,
-    pub triangles: Vec<[usize; 3]>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -145,12 +140,13 @@ impl BowlParams {
     pub fn generate_block_boat_mesh(&self) -> Mesh {
         let segments = self.grid_segments_per_axis();
         if segments < 0 {
-            return Mesh::default();
+            return Mesh::new(Vec::new(), Vec::new(), Vec::new());
         }
         let rows = segments as usize;
         let cols = rows;
 
-        let mut mesh = Mesh::default();
+        let mut vertices = Vec::new();
+        let mut normals = Vec::new();
         let mut grid_to_index = vec![-1i32; (rows + 1) * (cols + 1)];
         let mut vertex_count: i32 = 0;
 
@@ -171,15 +167,16 @@ impl BowlParams {
                     continue;
                 }
 
-                mesh.vertices.push([x, y, z]);
-                mesh.normals.push([0.0, 0.0, 1.0]);
+                vertices.push([x, y, z]);
+                normals.push([0.0, 0.0, 1.0]);
                 grid_to_index[i * (cols + 1) + j] = vertex_count;
                 vertex_count += 1;
             }
         }
 
-        compute_bowl_normals(&grid_to_index, rows, cols, &mesh.vertices, &mut mesh.normals);
+        compute_bowl_normals(&grid_to_index, rows, cols, &vertices, &mut normals);
 
+        let mut triangles = Vec::new();
         for i in 0..rows {
             for j in 0..cols {
                 let p1 = grid_to_index[i * (cols + 1) + j];
@@ -187,13 +184,13 @@ impl BowlParams {
                 let p3 = grid_to_index[(i + 1) * (cols + 1) + j];
                 let p4 = grid_to_index[(i + 1) * (cols + 1) + (j + 1)];
                 if p1 >= 0 && p2 >= 0 && p3 >= 0 && p4 >= 0 {
-                    mesh.triangles.push([p1 as usize, p3 as usize, p2 as usize]);
-                    mesh.triangles.push([p2 as usize, p3 as usize, p4 as usize]);
+                    triangles.push([p1 as usize, p3 as usize, p2 as usize]);
+                    triangles.push([p2 as usize, p3 as usize, p4 as usize]);
                 }
             }
         }
 
-        mesh
+        Mesh::new(vertices, normals, triangles)
     }
 
     pub fn default_view_poses(&self) -> Vec<ViewPose> {

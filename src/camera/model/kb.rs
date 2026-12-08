@@ -1,6 +1,7 @@
 //! Kannala-Brandt θ-polynomial projection model.
 
-use super::{require_equal_lengths, CameraModel, CameraModelBase, ModelError, EPS};
+use super::sealed::Gated;
+use super::{require_equal_lengths, sealed, CameraModel, CameraModelBase, ModelError, EPS};
 
 /// Flat KB (Kannala-Brandt) parameters.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,55 +39,49 @@ impl Default for KbParams {
 
 #[derive(Clone, Debug)]
 pub struct KbCameraModel {
-    base: CameraModelBase,
-    fx: f64,
-    fy: f64,
-    k1: f64,
-    k2: f64,
-    k3: f64,
-    k4: f64,
+    params: KbParams,
 }
 
 impl KbCameraModel {
     pub fn new(p: &KbParams) -> Self {
-        Self {
-            base: CameraModelBase::new(p.width, p.height, p.cx, p.cy, p.fisheye_radius),
-            fx: p.fx,
-            fy: p.fy,
-            k1: p.k1,
-            k2: p.k2,
-            k3: p.k3,
-            k4: p.k4,
-        }
+        Self { params: p.clone() }
+    }
+}
+
+impl sealed::Gated for KbCameraModel {
+    fn base(&self) -> CameraModelBase {
+        CameraModelBase::new(
+            self.params.width,
+            self.params.height,
+            self.params.cx,
+            self.params.cy,
+            self.params.fisheye_radius,
+        )
     }
 }
 
 impl CameraModel for KbCameraModel {
-    fn base(&self) -> &CameraModelBase {
-        &self.base
-    }
-
     /// `r_xy < EPS` snaps to the principal point.
     fn project_camera_point(&self, p_cam: [f64; 3]) -> [f64; 2] {
         let (x, y, z) = (p_cam[0], p_cam[1], p_cam[2]);
         let r_xy = (x * x + y * y).sqrt();
 
         if r_xy < EPS {
-            return [self.base.cx(), self.base.cy()];
+            return [self.params.cx, self.params.cy];
         }
 
         let theta = r_xy.atan2(z);
         let theta2 = theta * theta;
         let theta_d = theta
             * (1.0
-                + self.k1 * theta2
-                + self.k2 * theta2 * theta2
-                + self.k3 * theta2 * theta2 * theta2
-                + self.k4 * theta2 * theta2 * theta2 * theta2);
+                + self.params.k1 * theta2
+                + self.params.k2 * theta2 * theta2
+                + self.params.k3 * theta2 * theta2 * theta2
+                + self.params.k4 * theta2 * theta2 * theta2 * theta2);
         let factor = theta_d / r_xy;
         [
-            self.base.cx() + self.fx * factor * x,
-            self.base.cy() + self.fy * factor * y,
+            self.params.cx + self.params.fx * factor * x,
+            self.params.cy + self.params.fy * factor * y,
         ]
     }
 
@@ -101,7 +96,7 @@ impl CameraModel for KbCameraModel {
         for (i, p) in cam_points.iter().enumerate() {
             let uv = self.project_camera_point(*p);
             out_uv[i] = uv;
-            out_valid[i] = self.base.rect_contains(uv[0], uv[1]);
+            out_valid[i] = self.base().rect_contains(uv[0], uv[1]);
         }
         Ok(())
     }

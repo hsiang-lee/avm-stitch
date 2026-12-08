@@ -346,25 +346,6 @@ fn configure_mismatched_image_sizes_is_rejected() {
 }
 
 #[test]
-fn configure_null_camera_model_is_rejected() {
-    let mut cameras = wrap_kb_side_cameras(&[0.0, 90.0, 180.0, 270.0]);
-    cameras[2] = Camera::default();
-
-    let mut engine = StitchEngine::new();
-    let error = engine
-        .configure(cameras, &make_car_bowl(), WIDTH, HEIGHT)
-        .expect_err("a null model must be rejected");
-    match &error {
-        EngineError::MissingCameraModel(index) => assert_eq!(2, *index),
-        other => panic!("expected MissingCameraModel, got {other:?}"),
-    }
-    assert!(
-        error.to_string().contains("has no model (Camera.model is null)"),
-        "the message must name the null model: {error}"
-    );
-}
-
-#[test]
 fn configure_accepts_one_to_eight_cameras() {
     for n in 1..=8 {
         let azimuths: Vec<f64> = (0..n).map(|i| i as f64 * 360.0 / n as f64).collect();

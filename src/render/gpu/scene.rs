@@ -1,18 +1,13 @@
-//! Shared draw path for the offscreen renderer and the interactive window.
-
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
-use crate::render::offscreen::RenderError;
+use crate::render::error::RenderError;
 use crate::render::scene::SceneData;
-use crate::render::vertex::{PackedVertex, MAX_CAMERAS};
+use crate::render::target::RenderTarget;
+use crate::render::vertex::MAX_CAMERAS;
 use crate::render::view::ViewSpec;
-use crate::render::SHADER_SOURCE;
 
-pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-/// Camera images are uploaded as RGBA8, so this texture stays RGBA even when the
-/// window surface prefers BGRA.
-pub const CAMERA_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+use super::{Gpu, CAMERA_FORMAT};
 
 /// Uniform block: view-projection matrix + active camera count. The 12-byte
 /// pad after the `u32` rounds the 80-byte struct up to the 16-byte uniform
@@ -38,94 +33,39 @@ pub fn validate_scene(scene: &SceneData) -> Result<(), RenderError> {
             max: MAX_CAMERAS,
         });
     }
-    if scene.camera_images.len() != scene.num_cameras {
-        return Err(RenderError::CameraImageCountMismatch {
-            num_cameras: scene.num_cameras,
-            images: scene.camera_images.len(),
-        });
-    }
     Ok(())
 }
 
-/// Pixel dimensions of a render target; width and height always travel
-/// together.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RenderSize {
-    pub width: u32,
-    pub height: u32,
-}
-
-impl RenderSize {
-    pub const fn new(width: u32, height: u32) -> Self {
-        Self { width, height }
-    }
-}
-
-/// The color and depth attachments of one frame, paired so a caller cannot
-/// transpose them positionally.
-#[derive(Clone, Copy)]
-pub struct RenderTarget<'a> {
-    pub color: &'a wgpu::TextureView,
-    pub depth: &'a wgpu::TextureView,
-}
-
-pub struct GpuSceneRenderer {
+pub(crate) struct Scene {
     pipeline: wgpu::RenderPipeline,
-    uniform_buffer: wgpu::Buffer,
-    uniform_bind_group: wgpu::BindGroup,
-    camera_bind_group: wgpu::BindGroup,
-    vertex_buffer: wgpu::Buffer,
-    index_buffer: wgpu::Buffer,
+    uniforms: wgpu::Buffer,
+    uniform_group: wgpu::BindGroup,
+    camera_group: wgpu::BindGroup,
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
     index_count: u32,
     num_cameras: u32,
 }
 
-impl GpuSceneRenderer {
-    /// Builds the pipeline and the scene resources for `color_format`, which
-    /// must match the render target (offscreen texture or window surface).
-    pub fn new(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+impl Gpu {
+    pub fn with_scene(
+        mut self,
         scene: &SceneData,
-        color_format: wgpu::TextureFormat,
+        images: &[image::RgbaImage],
     ) -> Result<Self, RenderError> {
-        validate_scene(scene)?;
-        let (uniform_layout, camera_layout) = create_bind_group_layouts(device);
-        let pipeline = create_pipeline(device, color_format, &uniform_layout, &camera_layout);
-        let camera_bind_group = create_camera_bind_group(device, queue, scene, &camera_layout)?;
-        let (uniform_buffer, uniform_bind_group) =
-            create_uniform_resources(device, &uniform_layout);
-        let (vertex_buffer, index_buffer) = create_scene_buffers(device, scene);
-
-        Ok(Self {
-            pipeline,
-            uniform_buffer,
-            uniform_bind_group,
-            camera_bind_group,
-            vertex_buffer,
-            index_buffer,
-            index_count: scene.indices.len() as u32,
-            num_cameras: scene.num_cameras as u32,
-        })
+        self.scene = Some(Scene::upload(&self, scene, images)?);
+        Ok(self)
     }
 
-    /// Records one full-screen pass for `view`; the caller owns submit and
-    /// presentation.
     pub fn render(
         &self,
-        queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         target: RenderTarget<'_>,
         view: &ViewSpec,
         clear: wgpu::Color,
-    ) {
-        let uniforms = Uniforms {
-            view_proj: view.view_proj,
-            num_cameras: self.num_cameras,
-            _pad: [0; 3],
-        };
-        queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
-
+    ) -> Result<(), RenderError> {
+        let scene = self.scene.as_ref().ok_or(RenderError::SceneNotPrepared)?;
+        scene.set_view(self, view);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("avm-scene-pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -149,16 +89,64 @@ impl GpuSceneRenderer {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.uniform_bind_group, &[]);
-        pass.set_bind_group(1, &self.camera_bind_group, &[]);
-        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-        pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_pipeline(&scene.pipeline);
+        scene.draw(&mut pass);
+        Ok(())
+    }
+}
+
+impl Scene {
+    fn upload(
+        gpu: &Gpu,
+        scene: &SceneData,
+        images: &[image::RgbaImage],
+    ) -> Result<Self, RenderError> {
+        validate_scene(scene)?;
+        if images.len() != scene.num_cameras {
+            return Err(RenderError::CameraImageCountMismatch {
+                num_cameras: scene.num_cameras,
+                images: images.len(),
+            });
+        }
+        let (uniform_layout, camera_layout) = bind_group_layouts(&gpu.device);
+        let pipeline_layout = pipeline_layout_for(&gpu.device, &uniform_layout, &camera_layout);
+        let pipeline = gpu.stitch_pipeline(&pipeline_layout);
+        let camera_group = camera_bind_group(&gpu.device, &gpu.queue, images, &camera_layout)?;
+        let (uniforms, uniform_group) = uniform_resources(&gpu.device, &uniform_layout);
+        let (vertices, indices) = scene_buffers(&gpu.device, scene);
+
+        Ok(Self {
+            pipeline,
+            uniforms,
+            uniform_group,
+            camera_group,
+            vertices,
+            indices,
+            index_count: scene.indices.len() as u32,
+            num_cameras: scene.num_cameras as u32,
+        })
+    }
+
+    fn set_view(&self, gpu: &Gpu, view: &ViewSpec) {
+        let uniforms = Uniforms {
+            view_proj: view.view_proj,
+            num_cameras: self.num_cameras,
+            _pad: [0; 3],
+        };
+        gpu.queue
+            .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_bind_group(0, &self.uniform_group, &[]);
+        pass.set_bind_group(1, &self.camera_group, &[]);
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..self.index_count, 0, 0..1);
     }
 }
 
-fn create_bind_group_layouts(
+fn bind_group_layouts(
     device: &wgpu::Device,
 ) -> (wgpu::BindGroupLayout, wgpu::BindGroupLayout) {
     let uniform_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -198,70 +186,26 @@ fn create_bind_group_layouts(
     (uniform_layout, camera_layout)
 }
 
-fn create_pipeline(
+fn pipeline_layout_for(
     device: &wgpu::Device,
-    color_format: wgpu::TextureFormat,
     uniform_layout: &wgpu::BindGroupLayout,
     camera_layout: &wgpu::BindGroupLayout,
-) -> wgpu::RenderPipeline {
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("avm-scene-shader"),
-        source: wgpu::ShaderSource::Wgsl(SHADER_SOURCE.into()),
-    });
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+) -> wgpu::PipelineLayout {
+    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("avm-pipeline-layout"),
         bind_group_layouts: &[Some(uniform_layout), Some(camera_layout)],
         immediate_size: 0,
-    });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("avm-scene-pipeline"),
-        layout: Some(&pipeline_layout),
-        vertex: wgpu::VertexState {
-            module: &shader,
-            entry_point: Some("vs_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[Some(PackedVertex::layout())],
-        },
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            strip_index_format: None,
-            front_face: wgpu::FrontFace::Ccw,
-            cull_mode: None,
-            unclipped_depth: false,
-            polygon_mode: wgpu::PolygonMode::Fill,
-            conservative: false,
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(wgpu::CompareFunction::Less),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some("fs_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: color_format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        multiview_mask: None,
-        cache: None,
     })
 }
 
 /// Texture array with one layer per camera plus a sampler, bound as group 1.
-fn create_camera_bind_group(
+fn camera_bind_group(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    scene: &SceneData,
+    images: &[image::RgbaImage],
     layout: &wgpu::BindGroupLayout,
 ) -> Result<wgpu::BindGroup, RenderError> {
-    let camera_view = upload_camera_array(device, queue, scene)?;
+    let camera_view = upload_camera_array(device, queue, images)?;
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("avm-camera-sampler"),
         address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -294,14 +238,13 @@ fn create_camera_bind_group(
 fn upload_camera_array(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    scene: &SceneData,
+    images: &[image::RgbaImage],
 ) -> Result<wgpu::TextureView, RenderError> {
-    let camera_size = scene
-        .camera_images
+    let camera_size = images
         .first()
         .map(|image| (image.width(), image.height()))
         .unwrap_or((1, 1));
-    for (index, image) in scene.camera_images.iter().enumerate() {
+    for (index, image) in images.iter().enumerate() {
         if (image.width(), image.height()) != camera_size {
             return Err(RenderError::ImageSizeMismatch {
                 index,
@@ -312,7 +255,7 @@ fn upload_camera_array(
             });
         }
     }
-    let camera_layers = scene.camera_images.len().max(1) as u32;
+    let camera_layers = images.len().max(1) as u32;
     let camera_texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("avm-camera-array"),
         size: wgpu::Extent3d {
@@ -329,8 +272,7 @@ fn upload_camera_array(
     });
     let black = vec![0u8; (camera_size.0 * camera_size.1 * 4) as usize];
     for layer in 0..camera_layers {
-        let data = scene
-            .camera_images
+        let data = images
             .get(layer as usize)
             .map(|image| image.as_raw().as_slice())
             .unwrap_or(black.as_slice());
@@ -372,7 +314,7 @@ fn upload_camera_array(
 }
 
 /// Uniform buffer holding the per-view matrix, bound as group 0.
-fn create_uniform_resources(
+fn uniform_resources(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
 ) -> (wgpu::Buffer, wgpu::BindGroup) {
@@ -393,7 +335,10 @@ fn create_uniform_resources(
     (uniform_buffer, uniform_bind_group)
 }
 
-fn create_scene_buffers(device: &wgpu::Device, scene: &SceneData) -> (wgpu::Buffer, wgpu::Buffer) {
+fn scene_buffers(
+    device: &wgpu::Device,
+    scene: &SceneData,
+) -> (wgpu::Buffer, wgpu::Buffer) {
     let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("avm-scene-vertices"),
         contents: bytemuck::cast_slice(&scene.vertices),
@@ -405,23 +350,4 @@ fn create_scene_buffers(device: &wgpu::Device, scene: &SceneData) -> (wgpu::Buff
         usage: wgpu::BufferUsages::INDEX,
     });
     (vertex_buffer, index_buffer)
-}
-
-pub fn create_depth_view(device: &wgpu::Device, size: RenderSize) -> wgpu::TextureView {
-    device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some("avm-depth"),
-            size: wgpu::Extent3d {
-                width: size.width,
-                height: size.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: DEPTH_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        })
-        .create_view(&wgpu::TextureViewDescriptor::default())
 }

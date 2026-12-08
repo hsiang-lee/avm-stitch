@@ -18,12 +18,12 @@ fn data_4_loads_four_named_kb_cameras() {
     assert_eq!(4, cal.cameras.len());
     let names: Vec<&str> = cal.cameras.iter().map(|c| c.name()).collect();
     assert_eq!(vec!["front", "rear", "left", "right"], names);
+    let files: Vec<&str> = cal.cameras.iter().map(|c| c.image_file()).collect();
     assert_eq!(
         vec!["front.png", "rear.png", "left.png", "right.png"],
-        cal.image_files
+        files
     );
     for cam in &cal.cameras {
-        assert!(cam.is_valid());
         assert_eq!(640, cam.width());
         assert_eq!(480, cam.height());
     }
@@ -33,12 +33,12 @@ fn data_4_loads_four_named_kb_cameras() {
 fn data_4_keeps_intrinsics_and_extrinsics() {
     let cal = load("data_4");
     let front = &cal.cameras[0];
-    let model = front.model().expect("valid model");
-    assert_eq!(320.0, model.cx());
-    assert_eq!(240.0, model.cy());
+    let (principal, _) = front.project_point([0.0, 0.0, 1.0]);
+    assert_eq!(320.0, principal[0]);
+    assert_eq!(240.0, principal[1]);
 
     // Independent oracle: recompute the θ-polynomial by hand from the JSON
-    // values instead of calling the model twice.
+    // values instead of trusting the projection output.
     let theta = 0.1f64.atan();
     let theta2 = theta * theta;
     let (fx, k1, k2, k3, k4) = (
@@ -54,7 +54,7 @@ fn data_4_keeps_intrinsics_and_extrinsics() {
             + k2 * theta2 * theta2
             + k3 * theta2 * theta2 * theta2
             + k4 * theta2 * theta2 * theta2 * theta2);
-    let uv = model.project_camera_point([0.1, 0.0, 1.0]);
+    let (uv, _) = front.project_point([0.1, 0.0, 1.0]);
     assert!((320.0 + fx * theta_d - uv[0]).abs() < 1e-9, "u={}", uv[0]);
     assert!((240.0 - uv[1]).abs() < 1e-9);
 
@@ -82,8 +82,8 @@ fn data_4_derives_bowl_params_from_the_car_block() {
 fn data_4_bakes_a_non_empty_bowl_with_visible_vertices() {
     let cal = load("data_4");
     let model = BowlModel::new(&cal.bowl_params(), &cal.cameras);
-    assert!(model.vertex_count() > 0);
-    assert!(model.triangle_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
+    assert!(model.mesh().triangle_count() > 0);
     assert_eq!(4, model.baked_num_cameras());
     assert!(model.has_visible_vertices());
 }

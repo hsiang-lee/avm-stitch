@@ -2,8 +2,7 @@ mod common;
 
 use avm_stitch::bowl::{BowlModel, BowlParams};
 use avm_stitch::camera::{
-    make_camera_model, Camera, CameraExtrinsics, CameraModel, CameraModelParams, KbParams,
-    LutParams,
+    make_camera_model, Camera, CameraExtrinsics, CameraModelParams, KbParams, LutParams,
 };
 use common::{
     arr, car_bowl_centered, default_bake_cameras, default_intrinsics, is_vertex_baked_visible,
@@ -13,9 +12,9 @@ use common::{
 };
 
 fn count_flat_vertices(model: &BowlModel, flat_x: f64, flat_y: f64) -> usize {
-    (0..model.vertex_count())
+    (0..model.mesh().vertex_count())
         .filter(|i| {
-            let v = model.vertex(*i);
+            let v = model.mesh().vertex(*i);
             v[0].abs() < flat_x - 1e-9 && v[1].abs() < flat_y - 1e-9
         })
         .count()
@@ -54,8 +53,8 @@ fn car_center_flat_region_is_centred_at_the_car_center() {
 
     let mut left_count = 0;
     let mut right_count = 0;
-    for i in 0..model.vertex_count() {
-        let v = model.vertex(i);
+    for i in 0..model.mesh().vertex_count() {
+        let v = model.mesh().vertex(i);
         if v[2] > 1e-9 {
             continue;
         }
@@ -93,12 +92,12 @@ fn car_center_grid_extent_is_symmetric_about_the_car_center() {
         [1.45, 0.0],
     );
     let model = BowlModel::new(&params, &make_default_kb_cameras());
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
 
     let mut min_x = f64::MAX;
     let mut max_x = -f64::MAX;
-    for i in 0..model.vertex_count() {
-        let v = model.vertex(i);
+    for i in 0..model.mesh().vertex_count() {
+        let v = model.mesh().vertex(i);
         min_x = min_x.min(v[0]);
         max_x = max_x.max(v[0]);
     }
@@ -119,8 +118,8 @@ fn car_center_grid_extent_is_symmetric_about_the_car_center() {
 
     let mut max_front_axial: f64 = 0.0;
     let mut max_back_axial: f64 = 0.0;
-    for i in 0..model.vertex_count() {
-        let v = model.vertex(i);
+    for i in 0..model.mesh().vertex_count() {
+        let v = model.mesh().vertex(i);
         let rel_y = v[1] - params.car_center()[1];
         if rel_y.abs() > step {
             continue;
@@ -147,10 +146,10 @@ fn car_center_grid_extent_is_symmetric_about_the_car_center() {
 fn car_center_default_is_unchanged() {
     let p = car_bowl_centered();
     let model = BowlModel::new(&p, &make_default_kb_cameras());
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
     let outer_radius = p.outer_radius();
-    for i in 0..model.vertex_count() {
-        let v = model.vertex(i);
+    for i in 0..model.mesh().vertex_count() {
+        let v = model.mesh().vertex(i);
         assert!(v[0] >= -outer_radius - 1e-9);
         assert!(v[0] <= outer_radius + 1e-9);
         assert!(v[1] >= -outer_radius - 1e-9);
@@ -161,16 +160,16 @@ fn car_center_default_is_unchanged() {
 #[test]
 fn returns_a_non_empty_mesh() {
     let model = BowlModel::new(&car_bowl_centered(), &make_default_kb_cameras());
-    assert!(model.vertex_count() > 0);
-    assert!(model.triangle_count() > 0);
-    assert_eq!(model.vertex_count(), model.normal_count());
+    assert!(model.mesh().vertex_count() > 0);
+    assert!(model.mesh().triangle_count() > 0);
+    assert_eq!(model.mesh().vertex_count(), model.mesh().normal_count());
 }
 
 #[test]
 fn grid_size_matches_params() {
     let p = car_bowl_centered();
     let model = BowlModel::new(&p, &make_default_kb_cameras());
-    let mut xs: Vec<f64> = (0..model.vertex_count()).map(|i| model.vertex(i)[0]).collect();
+    let mut xs: Vec<f64> = (0..model.mesh().vertex_count()).map(|i| model.mesh().vertex(i)[0]).collect();
     xs.sort_by(|a, b| a.partial_cmp(b).expect("finite x"));
     xs.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
     assert!(xs.len() >= 2);
@@ -182,9 +181,9 @@ fn grid_size_matches_params() {
 #[test]
 fn vertices_stay_inside_the_xy_bounds() {
     let model = BowlModel::new(&car_bowl_centered(), &make_default_kb_cameras());
-    assert!(model.vertex_count() > 0);
-    for i in 0..model.vertex_count() {
-        let v = model.vertex(i);
+    assert!(model.mesh().vertex_count() > 0);
+    for i in 0..model.mesh().vertex_count() {
+        let v = model.mesh().vertex(i);
         assert!(v[0] >= -12.6 - 1e-9);
         assert!(v[0] <= 12.6 + 1e-9);
         assert!(v[1] >= -12.6 - 1e-9);
@@ -196,9 +195,9 @@ fn vertices_stay_inside_the_xy_bounds() {
 fn vertices_z_stay_within_max_height() {
     let p = car_bowl_centered();
     let model = BowlModel::new(&p, &make_default_kb_cameras());
-    assert!(model.vertex_count() > 0);
-    for i in 0..model.vertex_count() {
-        let v = model.vertex(i);
+    assert!(model.mesh().vertex_count() > 0);
+    for i in 0..model.mesh().vertex_count() {
+        let v = model.mesh().vertex(i);
         assert!(v[2] >= 0.0);
         assert!(v[2] <= p.max_height() + 1e-9);
     }
@@ -222,8 +221,8 @@ fn flat_center_region_has_zero_height() {
     let flat_y = 1.0 / 2.0 + 0.5;
     let model = BowlModel::new(&params, &make_default_kb_cameras());
     let mut found_flat = false;
-    for i in 0..model.vertex_count() {
-        let v = model.vertex(i);
+    for i in 0..model.mesh().vertex_count() {
+        let v = model.mesh().vertex(i);
         if v[0].abs() < flat_x - 1e-9 && v[1].abs() < flat_y - 1e-9 {
             found_flat = true;
             assert_eq!(0.0, v[2]);
@@ -236,11 +235,11 @@ fn flat_center_region_has_zero_height() {
 fn height_is_monotonic_in_the_distance_from_the_platform() {
     let params = car_bowl_centered();
     let model = BowlModel::new(&params, &make_default_kb_cameras());
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
 
-    let mut rd_z: Vec<(f64, f64)> = (0..model.vertex_count())
+    let mut rd_z: Vec<(f64, f64)> = (0..model.mesh().vertex_count())
         .map(|i| {
-            let v = model.vertex(i);
+            let v = model.mesh().vertex(i);
             (params.distance_from_flat_platform(v[0], v[1]), v[2])
         })
         .collect();
@@ -260,9 +259,9 @@ fn height_is_monotonic_in_the_distance_from_the_platform() {
 #[test]
 fn normals_are_unit_length() {
     let model = BowlModel::new(&car_bowl_centered(), &make_default_kb_cameras());
-    assert_eq!(model.vertex_count(), model.normal_count());
-    for i in 0..model.normal_count() {
-        let n = model.normal(i);
+    assert_eq!(model.mesh().vertex_count(), model.mesh().normal_count());
+    for i in 0..model.mesh().normal_count() {
+        let n = model.mesh().normal(i);
         let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
         assert!((1.0 - len).abs() < 1e-6, "normal {i}");
     }
@@ -286,11 +285,11 @@ fn flat_center_normals_point_upward() {
     let flat_y = 1.0 / 2.0 + 0.5;
     let model = BowlModel::new(&params, &make_default_kb_cameras());
     let mut found_flat = false;
-    for k in 0..model.vertex_count() {
-        let v = model.vertex(k);
+    for k in 0..model.mesh().vertex_count() {
+        let v = model.mesh().vertex(k);
         if v[0].abs() < flat_x - 1e-9 && v[1].abs() < flat_y - 1e-9 {
             found_flat = true;
-            let n = model.normal(k);
+            let n = model.mesh().normal(k);
             assert!((0.0 - n[0]).abs() < 1e-6);
             assert!((0.0 - n[1]).abs() < 1e-6);
             assert!((1.0 - n[2]).abs() < 1e-6);
@@ -302,10 +301,10 @@ fn flat_center_normals_point_upward() {
 #[test]
 fn triangles_have_valid_indices() {
     let model = BowlModel::new(&car_bowl_centered(), &make_default_kb_cameras());
-    assert!(model.triangle_count() > 0);
-    for t in 0..model.triangle_count() {
-        for idx in model.triangle(t) {
-            assert!(idx < model.vertex_count());
+    assert!(model.mesh().triangle_count() > 0);
+    for t in 0..model.mesh().triangle_count() {
+        for idx in model.mesh().triangle(t) {
+            assert!(idx < model.mesh().vertex_count());
         }
     }
 }
@@ -325,7 +324,7 @@ fn different_car_size_changes_the_flat_region() {
         [0.0, 0.0],
     );
     let truck_model = BowlModel::new(&truck_params, &make_default_kb_cameras());
-    assert!(truck_model.vertex_count() > 0);
+    assert!(truck_model.mesh().vertex_count() > 0);
 
     let default_params = BowlParams::new(
         5.6,
@@ -349,10 +348,10 @@ fn different_car_size_changes_the_flat_region() {
 fn minimal_params_still_build_a_one_cell_mesh() {
     let params = BowlParams::new(0.0, 0.0, 0.0, 12.6, 12.6, 0.0, 0.0, 0.0, [0.0, 0.0]);
     let model = BowlModel::new(&params, &make_default_kb_cameras());
-    assert!(model.vertex_count() > 0);
-    for t in 0..model.triangle_count() {
-        for idx in model.triangle(t) {
-            assert!(idx < model.vertex_count());
+    assert!(model.mesh().vertex_count() > 0);
+    for t in 0..model.mesh().triangle_count() {
+        for idx in model.mesh().triangle(t) {
+            assert!(idx < model.mesh().vertex_count());
         }
     }
 }
@@ -365,11 +364,11 @@ fn bake_produces_one_baked_vertex_per_mesh_vertex() {
         [0.0, 0.0, 5.0],
     );
     let model = make_coarse_bowl(5.0, &intrs, &[extr]);
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
     assert_eq!(1, model.baked_num_cameras());
 
     let mut seen_visible = 0;
-    for i in 0..model.vertex_count() {
+    for i in 0..model.mesh().vertex_count() {
         let baked = model.baked_vertex(i);
         if baked.weight[0] > 1e-9f32 {
             seen_visible += 1;
@@ -387,21 +386,24 @@ fn single_camera_uv_matches_the_projection() {
     let intr = real_intrinsics();
     let extr = CameraExtrinsics::identity();
     let model = make_coarse_bowl(5.0, std::slice::from_ref(&intr), &[extr]);
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
     assert_eq!(1, model.baked_num_cameras());
 
-    let rep = make_kb_model(
-        intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, intr.k1, intr.k2, intr.k3,
-        intr.k4, 0.0,
+    let rep = Camera::new(
+        extr,
+        Box::new(make_kb_model(
+            intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, intr.k1, intr.k2,
+            intr.k3, intr.k4, 0.0,
+        )),
     );
     let mut checked = 0;
-    for i in 0..model.vertex_count() {
-        let p = model.vertex(i);
+    for i in 0..model.mesh().vertex_count() {
+        let p = model.mesh().vertex(i);
         if !is_vertex_visible_to_camera(p, &intr, &extr) {
             continue;
         }
         checked += 1;
-        let uv = rep.project_camera_point(arr(extr.to_camera(vec3(p[0], p[1], p[2]))));
+        let (uv, _) = rep.project_point(arr(extr.to_camera(vec3(p[0], p[1], p[2]))));
         assert!((f64::from(model.baked_vertex(i).uv[0][0]) - uv[0] / f64::from(rep.width())).abs() < 1e-6);
         assert!((f64::from(model.baked_vertex(i).uv[0][1]) - uv[1] / f64::from(rep.height())).abs() < 1e-6);
         assert!((f64::from(model.baked_vertex(i).weight[0]) - 1.0).abs() < 1e-6);
@@ -418,11 +420,11 @@ fn baked_slots_match_camera_count_for_4_6_and_8() {
         let model = make_coarse_bowl(12.6, &intrs, &extrs);
 
         assert_eq!(n, model.baked_num_cameras(), "N={n}");
-        assert!(model.vertex_count() > 0, "N={n}");
+        assert!(model.mesh().vertex_count() > 0, "N={n}");
 
         let mut last_slot_used = false;
         let mut visible_vertices = 0;
-        for i in 0..model.vertex_count() {
+        for i in 0..model.mesh().vertex_count() {
             let baked = model.baked_vertex(i);
             assert_eq!(n, baked.uv.len(), "N={n}");
             assert_eq!(n, baked.weight.len(), "N={n}");
@@ -454,7 +456,7 @@ fn baked_vertex_is_sized_by_the_camera_count() {
     );
     let model = make_coarse_bowl(5.0, &[real_intrinsics()], &[extr]);
     assert_eq!(1, model.baked_num_cameras());
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
     let baked = model.baked_vertex(0);
     assert_eq!(1, baked.uv.len());
     assert_eq!(1, baked.weight.len());
@@ -464,7 +466,7 @@ fn baked_vertex_is_sized_by_the_camera_count() {
 fn four_camera_weights_sum_to_one_when_visible() {
     let model = make_coarse_bowl(12.6, &default_intrinsics(), &default_bake_cameras());
     let mut visible_vertices = 0;
-    for i in 0..model.vertex_count() {
+    for i in 0..model.mesh().vertex_count() {
         let baked = model.baked_vertex(i);
         let sum: f64 = baked.weight[..4].iter().copied().map(f64::from).sum();
         if sum > 1e-9 {
@@ -478,7 +480,7 @@ fn four_camera_weights_sum_to_one_when_visible() {
 #[test]
 fn four_camera_uvs_stay_in_the_normalized_range() {
     let model = make_coarse_bowl(12.6, &default_intrinsics(), &default_bake_cameras());
-    for i in 0..model.vertex_count() {
+    for i in 0..model.mesh().vertex_count() {
         let baked = model.baked_vertex(i);
         for j in 0..4 {
             assert!((0.0..=1.0).contains(&baked.uv[j][0]), "vertex {i} camera {j}");
@@ -495,8 +497,8 @@ fn four_camera_invisible_pair_has_zero_weight() {
 
     let mut found_invisible_pair = false;
     let mut found_flat_vertex = false;
-    for i in 0..model.vertex_count() {
-        let p = model.vertex(i);
+    for i in 0..model.mesh().vertex_count() {
+        let p = model.mesh().vertex(i);
         if p[2] == 0.0 {
             found_flat_vertex = true;
         }
@@ -516,7 +518,7 @@ fn four_camera_bake_has_both_visible_and_invisible_vertices() {
     let model = make_coarse_bowl(12.6, &default_intrinsics(), &default_bake_cameras());
     let mut visible_vertices = 0;
     let mut invisible_vertices = 0;
-    for i in 0..model.vertex_count() {
+    for i in 0..model.mesh().vertex_count() {
         let baked = model.baked_vertex(i);
         let sum: f64 = baked.weight[..4].iter().copied().map(f64::from).sum();
         if sum > 1e-9 {
@@ -538,23 +540,27 @@ fn point_in_rect_but_outside_the_fisheye_circle_is_invisible() {
     );
 
     let model = BowlModel::new(&tall_bowl_params(), &wrap_kb_cameras(std::slice::from_ref(&intr), &[extr]));
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
 
-    let rep = make_kb_model(
-        intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, 0.0, 0.0, 0.0, 0.0, 0.0,
+    let rep = Camera::new(
+        extr,
+        Box::new(make_kb_model(
+            intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, 0.0, 0.0, 0.0, 0.0, 0.0,
+        )),
     );
     let mut inside_i: Option<usize> = None;
     let mut outside_i: Option<usize> = None;
     let mut best_rpx = -1.0;
-    for i in 0..model.vertex_count() {
-        let p = model.vertex(i);
-        let uv = rep.project_camera_point(arr(extr.to_camera(vec3(p[0], p[1], p[2]))));
+    let (principal, _) = rep.project_point([0.0, 0.0, 1.0]);
+    for i in 0..model.mesh().vertex_count() {
+        let p = model.mesh().vertex(i);
+        let (uv, _) = rep.project_point(arr(extr.to_camera(vec3(p[0], p[1], p[2]))));
         if !(uv[0] >= 0.0 && uv[0] < f64::from(rep.width()) && uv[1] >= 0.0 && uv[1] < f64::from(rep.height())) {
             continue;
         }
-        let r_px = (uv[0] - rep.cx()).hypot(uv[1] - rep.cy());
         if rep.inside_fisheye_circle(uv[0], uv[1]) {
-            if rep.fisheye_circle_radius() - r_px >= 40.0 && r_px > best_rpx {
+            let r_px = (uv[0] - principal[0]).hypot(uv[1] - principal[1]);
+            if rep.edge_feather(uv[0], uv[1], 40.0) > 0.0 && r_px > best_rpx {
                 best_rpx = r_px;
                 inside_i = Some(i);
             }
@@ -565,8 +571,8 @@ fn point_in_rect_but_outside_the_fisheye_circle_is_invisible() {
     let inside_i = inside_i.expect("no vertex inside rect AND safe inside the circle");
     let outside_i = outside_i.expect("no vertex inside rect but OUTSIDE the circle");
 
-    let p_inside = model.vertex(inside_i);
-    let uv_inside = rep.project_camera_point(arr(extr.to_camera(vec3(p_inside[0], p_inside[1], p_inside[2]))));
+    let p_inside = model.mesh().vertex(inside_i);
+    let (uv_inside, _) = rep.project_point(arr(extr.to_camera(vec3(p_inside[0], p_inside[1], p_inside[2]))));
     assert!((f64::from(model.baked_vertex(inside_i).weight[0]) - 1.0).abs() < 1e-6);
     assert!((uv_inside[0] / f64::from(rep.width()) - f64::from(model.baked_vertex(inside_i).uv[0][0])).abs() < 1e-6);
     assert!((uv_inside[1] / f64::from(rep.height()) - f64::from(model.baked_vertex(inside_i).uv[0][1])).abs() < 1e-6);
@@ -587,9 +593,9 @@ fn all_invisible_vertices_keep_zero_weight_and_report_no_visibility() {
         &make_coarse_bowl_params(12.6),
         &wrap_kb_cameras(&[intr], &[extr]),
     );
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
 
-    for i in 0..model.vertex_count() {
+    for i in 0..model.mesh().vertex_count() {
         let baked = model.baked_vertex(i);
         assert_eq!(0.0f32, baked.weight[0], "index {i}");
         assert_eq!(0.0f32, baked.uv[0][0], "index {i}");
@@ -606,10 +612,10 @@ fn single_camera_visible_vertices_normalize_to_weight_one() {
         [0.0, 0.0, 5.0],
     );
     let model = BowlModel::new(&tall_bowl_params(), &wrap_kb_cameras(&[intr], &[extr]));
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
 
     let mut visible = 0;
-    for i in 0..model.vertex_count() {
+    for i in 0..model.mesh().vertex_count() {
         let w = model.baked_vertex(i).weight[0];
         if w > 1e-9f32 {
             visible += 1;
@@ -628,26 +634,28 @@ fn edge_gate_unsafe_camera_is_dropped_while_safe_camera_gets_full_weight() {
     );
 
     let scan = BowlModel::new(&tall_bowl_params(), &wrap_kb_cameras(std::slice::from_ref(&intr), &[cam0]));
-    assert!(scan.vertex_count() > 0);
-    let rep = make_kb_model(
-        intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, 0.0, 0.0, 0.0, 0.0, 0.0,
+    assert!(scan.mesh().vertex_count() > 0);
+    let rep = Camera::new(
+        cam0,
+        Box::new(make_kb_model(
+            intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, 0.0, 0.0, 0.0, 0.0, 0.0,
+        )),
     );
     let mut target: Option<usize> = None;
-    for i in 0..scan.vertex_count() {
-        let p = scan.vertex(i);
-        let uv = rep.project_camera_point(arr(cam0.to_camera(vec3(p[0], p[1], p[2]))));
+    for i in 0..scan.mesh().vertex_count() {
+        let p = scan.mesh().vertex(i);
+        let (uv, _) = rep.project_point(arr(cam0.to_camera(vec3(p[0], p[1], p[2]))));
         if !(uv[0] >= 0.0 && uv[0] < f64::from(rep.width()) && uv[1] >= 0.0 && uv[1] < f64::from(rep.height())) {
             continue;
         }
-        let r_px = (uv[0] - rep.cx()).hypot(uv[1] - rep.cy());
-        if rep.inside_fisheye_circle(uv[0], uv[1]) && rep.fisheye_circle_radius() - r_px < 40.0 {
+        if rep.inside_fisheye_circle(uv[0], uv[1]) && rep.edge_feather(uv[0], uv[1], 40.0) == 0.0 {
             target = Some(i);
             break;
         }
     }
     let target = target.expect("no vertex in cam0's unsafe margin band");
 
-    let p = *scan.vertex(target);
+    let p = *scan.mesh().vertex(target);
     let cam1 = CameraExtrinsics::from_rows(
         [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         [p[0], p[1], 5.0],
@@ -657,11 +665,18 @@ fn edge_gate_unsafe_camera_is_dropped_while_safe_camera_gets_full_weight() {
         &wrap_kb_cameras(&[intr.clone(), intr.clone()], &[cam0, cam1]),
     );
 
-    let uv0 = rep.project_camera_point(arr(cam0.to_camera(vec3(p[0], p[1], p[2]))));
-    let uv1 = rep.project_camera_point(arr(cam1.to_camera(vec3(p[0], p[1], p[2]))));
-    assert!((uv0[0] - rep.cx()).hypot(uv0[1] - rep.cy()) < 240.0);
-    assert!(rep.fisheye_circle_radius() - (uv0[0] - rep.cx()).hypot(uv0[1] - rep.cy()) < 40.0);
-    assert!((uv1[0] - rep.cx()).hypot(uv1[1] - rep.cy()) < 1e-3);
+    let (uv0, _) = rep.project_point(arr(cam0.to_camera(vec3(p[0], p[1], p[2]))));
+    let rep1 = Camera::new(
+        cam1,
+        Box::new(make_kb_model(
+            intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, 0.0, 0.0, 0.0, 0.0, 0.0,
+        )),
+    );
+    let (uv1, _) = rep1.project_point(arr(cam1.to_camera(vec3(p[0], p[1], p[2]))));
+    assert!(rep.inside_fisheye_circle(uv0[0], uv0[1]));
+    assert_eq!(0.0, rep.edge_feather(uv0[0], uv0[1], 40.0));
+    let (principal, _) = rep.project_point([0.0, 0.0, 1.0]);
+    assert!((uv1[0] - principal[0]).hypot(uv1[1] - principal[1]) < 1e-3);
 
     let baked = model.baked_vertex(target);
     assert_eq!(0.0f32, baked.weight[0]);
@@ -691,8 +706,8 @@ fn car_center_shifts_the_blend_weight_distribution() {
     let sh = BowlModel::new(&shifted, &cams);
 
     let find_world_diag = |m: &BowlModel| -> Option<usize> {
-        for i in 0..m.vertex_count() {
-            let p = m.vertex(i);
+        for i in 0..m.mesh().vertex_count() {
+            let p = m.mesh().vertex(i);
             if !(p[0] > 3.0 && p[1] > 3.0 && (p[0] - p[1]).abs() < 1.0) {
                 continue;
             }
@@ -738,11 +753,11 @@ fn fallback_normalization_gives_weight_to_a_visible_neighbour_only() {
         &make_coarse_bowl_params(12.6),
         &wrap_kb_cameras(&[intr.clone(), intr.clone()], &[cam0, cam1]),
     );
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
 
     let mut target: Option<usize> = None;
-    for i in 0..model.vertex_count() {
-        let p = *model.vertex(i);
+    for i in 0..model.mesh().vertex_count() {
+        let p = *model.mesh().vertex(i);
         if !is_vertex_visible_to_camera(&p, &intr, &cam0)
             && is_vertex_baked_visible(&p, &intr, &cam1)
         {
@@ -770,11 +785,11 @@ fn vertex_below_the_camera_still_gets_weight() {
         &make_coarse_bowl_params(5.0),
         &wrap_kb_cameras(std::slice::from_ref(&intr), &[extr]),
     );
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
 
     let mut target: Option<usize> = None;
-    for i in 0..model.vertex_count() {
-        let p = *model.vertex(i);
+    for i in 0..model.mesh().vertex_count() {
+        let p = *model.mesh().vertex(i);
         if p[2] >= 5.0 {
             continue;
         }
@@ -797,20 +812,22 @@ fn edge_gate_zeroes_weight_when_all_cameras_are_unsafe() {
         [0.0, 0.0, 5.0],
     );
     let model = BowlModel::new(&tall_bowl_params(), &wrap_kb_cameras(std::slice::from_ref(&intr), &[cam]));
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
 
-    let rep = make_kb_model(
-        intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, 0.0, 0.0, 0.0, 0.0, 0.0,
+    let rep = Camera::new(
+        cam,
+        Box::new(make_kb_model(
+            intr.width, intr.height, intr.fx, intr.fy, intr.cx, intr.cy, 0.0, 0.0, 0.0, 0.0, 0.0,
+        )),
     );
     let mut target: Option<usize> = None;
-    for i in 0..model.vertex_count() {
-        let p = model.vertex(i);
-        let uv = rep.project_camera_point(arr(cam.to_camera(vec3(p[0], p[1], p[2]))));
+    for i in 0..model.mesh().vertex_count() {
+        let p = model.mesh().vertex(i);
+        let (uv, _) = rep.project_point(arr(cam.to_camera(vec3(p[0], p[1], p[2]))));
         if !(uv[0] >= 0.0 && uv[0] < f64::from(rep.width()) && uv[1] >= 0.0 && uv[1] < f64::from(rep.height())) {
             continue;
         }
-        let r_px = (uv[0] - rep.cx()).hypot(uv[1] - rep.cy());
-        if rep.inside_fisheye_circle(uv[0], uv[1]) && rep.fisheye_circle_radius() - r_px < 40.0 {
+        if rep.inside_fisheye_circle(uv[0], uv[1]) && rep.edge_feather(uv[0], uv[1], 40.0) == 0.0 {
             target = Some(i);
             break;
         }
@@ -838,11 +855,11 @@ fn lut_camera_bakes_visible_uv() {
 
     let params = BowlParams::new(2.0, 1.0, 0.5, 0.2, 4.0, 0.1, 2.2, 4.0, [0.0, 0.0]);
     let model = BowlModel::new(&params, &[cam]);
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
     assert_eq!(1, model.baked_num_cameras());
 
     let mut weighted = 0;
-    for i in 0..model.vertex_count() {
+    for i in 0..model.mesh().vertex_count() {
         let baked = model.baked_vertex(i);
         if baked.weight[0] > 0.0f32 {
             weighted += 1;

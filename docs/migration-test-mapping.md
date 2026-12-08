@@ -7,8 +7,10 @@ from tag `archive/cpp-implementation` when a row needs to be checked by hand.
 Every gtest case in the C++ tree at `6baf46a` is listed below once. A case is
 `ported` when a Rust test asserts the same behaviour, `exempt` when the case is
 inherently about the EGL/OSG/wgpu-independent implementation (reasons below),
-and `deferred` is empty: the two windowed cases are exempt because they need a display;
-with a display, `tests/windowed_smoke.rs` covers the entry point partially.
+`removed` when its Rust counterpart was deleted together with the feature it
+covered, and `deferred` is empty: the two windowed cases are exempt because they
+need a display; with a display, `tests/windowed_smoke.rs` covers the entry point
+partially.
 
 ## Counting method
 
@@ -23,27 +25,27 @@ source count above is the one this document uses.
 
 ## Summary
 
-| C++ file | cases | ported | exempt | deferred |
-| --- | ---: | ---: | ---: | ---: |
-| `tests/bowl_model/test_blend_weights.cpp` | 18 | 18 | 0 | 0 |
-| `tests/bowl_model/test_bowl_model.cpp` | 34 | 34 | 0 | 0 |
-| `tests/bowl_model/test_bowl_params.cpp` | 20 | 19 | 1 | 0 |
-| `tests/camera_model/test_camera.cpp` | 3 | 3 | 0 | 0 |
-| `tests/camera_model/test_camera_extrinsics.cpp` | 12 | 12 | 0 | 0 |
-| `tests/camera_model/test_camera_model.cpp` | 4 | 4 | 0 | 0 |
-| `tests/camera_model/test_kb_camera_model.cpp` | 21 | 21 | 0 | 0 |
-| `tests/camera_model/test_lut_camera_model.cpp` | 10 | 10 | 0 | 0 |
-| `tests/camera_model/test_ocam_camera_model.cpp` | 7 | 7 | 0 | 0 |
-| `tests/common/test_angle_utils.cpp` | 8 | 8 | 0 | 0 |
-| `tests/core/test_stitch_engine.cpp` | 22 | 22 | 0 | 0 |
-| `tests/depth/test_ground_depth.cpp` | 7 | 7 | 0 | 0 |
-| `tests/depth/test_spherical_rectification.cpp` | 7 | 7 | 0 | 0 |
-| `tests/render/test_osg_view_renderer.cpp` | 18 | 15 | 3 | 0 |
-| `tests/render/test_stitch_scene.cpp` | 15 | 11 | 4 | 0 |
-| `tests/render/test_egl_headless_context.cpp` | 4 | 0 | 4 | 0 |
-| **total** | **210** | **198** | **12** | **0** |
+| C++ file | cases | ported | exempt | removed | deferred |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `tests/bowl_model/test_blend_weights.cpp` | 18 | 18 | 0 | 0 | 0 |
+| `tests/bowl_model/test_bowl_model.cpp` | 34 | 34 | 0 | 0 | 0 |
+| `tests/bowl_model/test_bowl_params.cpp` | 20 | 19 | 1 | 0 | 0 |
+| `tests/camera_model/test_camera.cpp` | 3 | 2 | 0 | 1 | 0 |
+| `tests/camera_model/test_camera_extrinsics.cpp` | 12 | 12 | 0 | 0 | 0 |
+| `tests/camera_model/test_camera_model.cpp` | 4 | 4 | 0 | 0 | 0 |
+| `tests/camera_model/test_kb_camera_model.cpp` | 21 | 21 | 0 | 0 | 0 |
+| `tests/camera_model/test_lut_camera_model.cpp` | 10 | 10 | 0 | 0 | 0 |
+| `tests/camera_model/test_ocam_camera_model.cpp` | 7 | 7 | 0 | 0 | 0 |
+| `tests/common/test_angle_utils.cpp` | 8 | 8 | 0 | 0 | 0 |
+| `tests/core/test_stitch_engine.cpp` | 22 | 22 | 0 | 0 | 0 |
+| `tests/depth/test_ground_depth.cpp` | 7 | 7 | 0 | 0 | 0 |
+| `tests/depth/test_spherical_rectification.cpp` | 7 | 7 | 0 | 0 | 0 |
+| `tests/render/test_osg_view_renderer.cpp` | 18 | 15 | 3 | 0 | 0 |
+| `tests/render/test_stitch_scene.cpp` | 15 | 11 | 4 | 0 | 0 |
+| `tests/render/test_egl_headless_context.cpp` | 4 | 0 | 4 | 0 | 0 |
+| **total** | **210** | **197** | **12** | **1** | **0** |
 
-Self-check: `210 == ported + exempt + deferred` and every `ported` counterpart
+Self-check: `210 == ported + exempt + removed + deferred` and every `ported` counterpart
 name resolves in `cargo test -- --list` (the check is repeated in
 the commit report).
 
@@ -150,9 +152,9 @@ the commit report).
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_camera.cpp` | `DefaultIsInvalid` | `tests/camera.rs::default_camera_is_invalid` | ported |
-| `test_camera.cpp` | `ConstructedIsValidAndDelegates` | `tests/camera.rs::constructed_camera_is_valid_and_delegates_dimensions` | ported |
-| `test_camera.cpp` | `MovePreservesValidity` | `tests/camera.rs::moved_camera_preserves_validity` | ported |
+| `test_camera.cpp` | `DefaultIsInvalid` | `tests/camera.rs::default_camera_is_invalid` | removed |
+| `test_camera.cpp` | `ConstructedIsValidAndDelegates` | `tests/camera.rs::constructed_camera_delegates_dimensions` | ported |
+| `test_camera.cpp` | `MovePreservesValidity` | `tests/camera.rs::moved_camera_preserves_name_and_dimensions` | ported |
 
 ## `tests/camera_model/test_camera_extrinsics.cpp`
 

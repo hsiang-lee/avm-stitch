@@ -1,6 +1,7 @@
 //! OCam (unified spherical) projection model.
 
-use super::{require_equal_lengths, CameraModel, CameraModelBase, ModelError};
+use super::sealed::Gated;
+use super::{require_equal_lengths, sealed, CameraModel, CameraModelBase, ModelError};
 
 /// OCam (unified spherical) parameters.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,34 +38,28 @@ const OCAM_EPS: f64 = 1e-12;
 
 #[derive(Clone, Debug)]
 pub struct OcamCameraModel {
-    base: CameraModelBase,
-    /// Stored for parameter parity only; the batch projection uses `invpol`.
-    #[allow(dead_code)]
-    pol: Vec<f64>,
-    invpol: Vec<f64>,
-    c: f64,
-    d: f64,
-    e: f64,
+    params: OcamParams,
 }
 
 impl OcamCameraModel {
     pub fn new(p: &OcamParams) -> Self {
-        Self {
-            base: CameraModelBase::new(p.width, p.height, p.cx, p.cy, 0.0),
-            pol: p.pol.clone(),
-            invpol: p.invpol.clone(),
-            c: p.c,
-            d: p.d,
-            e: p.e,
-        }
+        Self { params: p.clone() }
+    }
+}
+
+impl sealed::Gated for OcamCameraModel {
+    fn base(&self) -> CameraModelBase {
+        CameraModelBase::new(
+            self.params.width,
+            self.params.height,
+            self.params.cx,
+            self.params.cy,
+            0.0,
+        )
     }
 }
 
 impl CameraModel for OcamCameraModel {
-    fn base(&self) -> &CameraModelBase {
-        &self.base
-    }
-
     fn project_points(
         &self,
         cam_points: &[[f64; 3]],
@@ -78,35 +73,36 @@ impl CameraModel for OcamCameraModel {
             let r_xy = (x * x + y * y).sqrt();
 
             if r_xy < OCAM_EPS {
-                out_uv[i] = [self.base.cx(), self.base.cy()];
+                let (cx, cy) = (self.params.cx, self.params.cy);
+                out_uv[i] = [cx, cy];
                 out_valid[i] = if z > 0.0 {
-                    self.base.rect_contains(self.base.cx(), self.base.cy())
+                    self.base().rect_contains(cx, cy)
                 } else {
                     0
                 };
                 continue;
             }
             if z <= 0.0 {
-                out_uv[i] = [self.base.cx(), self.base.cy()];
+                out_uv[i] = [self.params.cx, self.params.cy];
                 out_valid[i] = 0;
                 continue;
             }
 
             let theta = (-z / r_xy).atan();
-            let mut rho = self.invpol.first().copied().unwrap_or(0.0);
+            let mut rho = self.params.invpol.first().copied().unwrap_or(0.0);
             let mut t_i = 1.0;
-            for k in 1..self.invpol.len() {
+            for k in 1..self.params.invpol.len() {
                 t_i *= theta;
-                rho += t_i * self.invpol[k];
+                rho += t_i * self.params.invpol[k];
             }
             let scale = rho / r_xy;
             let px = x * scale;
             let py = y * scale;
-            let u = px * self.c + py * self.d + self.base.cx();
-            let v = px * self.e + py + self.base.cy();
+            let u = px * self.params.c + py * self.params.d + self.params.cx;
+            let v = px * self.params.e + py + self.params.cy;
 
             out_uv[i] = [u, v];
-            out_valid[i] = self.base.rect_contains(u, v);
+            out_valid[i] = self.base().rect_contains(u, v);
         }
         Ok(())
     }

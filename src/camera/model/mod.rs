@@ -6,6 +6,8 @@ pub mod kb;
 pub mod lut;
 pub mod ocam;
 
+mod base;
+
 pub use kb::{KbCameraModel, KbParams};
 pub use lut::{LutCameraModel, LutParams};
 pub use ocam::{OcamCameraModel, OcamParams};
@@ -41,88 +43,21 @@ pub enum ModelError {
     OcamEmptyPolynomials,
 }
 
-/// Image geometry plus the effective-circle gate configuration. Every model
-/// shares this single gating implementation.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CameraModelBase {
-    width: i32,
-    height: i32,
-    cx: f64,
-    cy: f64,
-    gate_radius_raw: f64,
-}
+mod sealed {
+    use super::CameraModelBase;
 
-impl CameraModelBase {
-    pub fn new(width: i32, height: i32, cx: f64, cy: f64, fisheye_radius: f64) -> Self {
-        Self {
-            width,
-            height,
-            cx,
-            cy,
-            gate_radius_raw: fisheye_radius,
-        }
-    }
-
-    pub fn width(&self) -> i32 {
-        self.width
-    }
-
-    pub fn height(&self) -> i32 {
-        self.height
-    }
-
-    pub fn cx(&self) -> f64 {
-        self.cx
-    }
-
-    pub fn cy(&self) -> f64 {
-        self.cy
-    }
-
-    /// `1` when the pixel lies inside `[0,width) x [0,height)`.
-    pub fn rect_contains(&self, u: f64, v: f64) -> u8 {
-        u8::from(
-            u >= 0.0 && u < f64::from(self.width) && v >= 0.0 && v < f64::from(self.height),
-        )
-    }
-
-    /// Effective-circle radius; `0` in the raw config means the inscribed circle.
-    pub fn fisheye_circle_radius(&self) -> f64 {
-        if self.gate_radius_raw > 0.0 {
-            return self.gate_radius_raw;
-        }
-        let r = self
-            .cx
-            .min(self.cy)
-            .min(f64::from(self.width) - self.cx)
-            .min(f64::from(self.height) - self.cy);
-        r.max(0.0)
-    }
-
-    pub fn inside_fisheye_circle(&self, u: f64, v: f64) -> bool {
-        (u - self.cx).hypot(v - self.cy) <= self.fisheye_circle_radius()
-    }
-
-    /// Hard gate for pixels near the fisheye effective-circle edge: `1.0` well
-    /// inside, `0.0` within the feather band. `feather_px <= 0` disables it.
-    pub fn edge_feather(&self, u: f64, v: f64, feather_px: f64) -> f64 {
-        if feather_px <= 0.0 {
-            return 1.0;
-        }
-        let r_px = (u - self.cx).hypot(v - self.cy);
-        let margin = self.fisheye_circle_radius() - r_px;
-        if margin >= feather_px {
-            1.0
-        } else {
-            0.0
-        }
+    /// Models come from a closed factory set; external crates never implement `CameraModel`.
+    pub(crate) trait Gated {
+        fn base(&self) -> CameraModelBase;
     }
 }
+
+pub(crate) use base::CameraModelBase;
 
 /// A camera projection model consuming camera-frame points.
-pub trait CameraModel: Send + Sync {
-    fn base(&self) -> &CameraModelBase;
-
+// rustc's private_bounds flags the sealed supertrait; the model set is closed by design
+#[allow(private_bounds)]
+pub trait CameraModel: sealed::Gated + Send + Sync {
     fn project_points(
         &self,
         cam_points: &[[f64; 3]],
@@ -135,34 +70,6 @@ pub trait CameraModel: Send + Sync {
         let mut valid = [0u8];
         let _ = self.project_points(&[p_cam], &mut uv, &mut valid);
         uv[0]
-    }
-
-    fn width(&self) -> i32 {
-        self.base().width()
-    }
-
-    fn height(&self) -> i32 {
-        self.base().height()
-    }
-
-    fn cx(&self) -> f64 {
-        self.base().cx()
-    }
-
-    fn cy(&self) -> f64 {
-        self.base().cy()
-    }
-
-    fn fisheye_circle_radius(&self) -> f64 {
-        self.base().fisheye_circle_radius()
-    }
-
-    fn inside_fisheye_circle(&self, u: f64, v: f64) -> bool {
-        self.base().inside_fisheye_circle(u, v)
-    }
-
-    fn edge_feather(&self, u: f64, v: f64, feather_px: f64) -> f64 {
-        self.base().edge_feather(u, v, feather_px)
     }
 }
 
@@ -255,5 +162,17 @@ pub fn make_camera_model(
             Ok(Box::new(crate::camera::OcamCameraModel::new(ocam)))
         }
         other => Err(ModelError::UnknownModel(other.to_string())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CameraModel;
+
+    fn assert_send_sync<T: Send + Sync + ?Sized>() {}
+
+    #[test]
+    fn camera_model_is_send_and_sync() {
+        assert_send_sync::<dyn CameraModel>();
     }
 }

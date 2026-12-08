@@ -3,6 +3,7 @@
 //! 6..7 weight slots vec4 (4 cameras each). Eight cameras fit in total.
 
 use crate::bowl::{BakedVertex, BowlModel};
+use crate::render::to_render_basis;
 
 pub const NUM_UV_SLOTS: usize = 4;
 pub const NUM_WEIGHT_SLOTS: usize = 2;
@@ -39,12 +40,8 @@ impl PackedVertex {
     pub fn from_baked(vertex: &[f64; 3], normal: &[f64; 3], baked: &BakedVertex) -> Self {
         let num_cameras = baked.weight.len();
         let mut packed = Self {
-            position: [
-                vertex[0] as f32,
-                vertex[2] as f32,
-                -vertex[1] as f32,
-            ],
-            normal: [normal[0] as f32, normal[2] as f32, -normal[1] as f32],
+            position: to_render_basis(*vertex).map(|v| v as f32),
+            normal: to_render_basis(*normal).map(|v| v as f32),
             ..Self::default()
         };
 
@@ -74,17 +71,21 @@ impl PackedVertex {
     }
 
     pub fn vertex_buffer(model: &BowlModel) -> Vec<PackedVertex> {
-        (0..model.vertex_count())
+        (0..model.mesh().vertex_count())
             .map(|i| {
-                PackedVertex::from_baked(model.vertex(i), model.normal(i), model.baked_vertex(i))
+                PackedVertex::from_baked(
+                    model.mesh().vertex(i),
+                    model.mesh().normal(i),
+                    model.baked_vertex(i),
+                )
             })
             .collect()
     }
 
     pub fn index_buffer(model: &BowlModel) -> Vec<u32> {
-        let mut indices = Vec::with_capacity(model.triangle_count() * 3);
-        for t in 0..model.triangle_count() {
-            let triangle = model.triangle(t);
+        let mut indices = Vec::with_capacity(model.mesh().triangle_count() * 3);
+        for t in 0..model.mesh().triangle_count() {
+            let triangle = model.mesh().triangle(t);
             indices.push(triangle[0] as u32);
             indices.push(triangle[1] as u32);
             indices.push(triangle[2] as u32);

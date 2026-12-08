@@ -99,23 +99,25 @@ fn block_boat_mesh_structure_is_consistent() {
     let p = mesh_params();
     let mesh = p.generate_block_boat_mesh();
 
-    assert!(!mesh.vertices.is_empty());
-    assert_eq!(mesh.vertices.len(), mesh.normals.len());
-    assert!(!mesh.triangles.is_empty());
-    assert_eq!(0, mesh.triangles.len() % 2);
-    assert!(mesh.triangles.len() >= 2);
+    assert!(mesh.vertex_count() > 0);
+    assert_eq!(mesh.vertex_count(), mesh.normal_count());
+    assert!(mesh.triangle_count() > 0);
+    assert_eq!(0, mesh.triangle_count() % 2);
+    assert!(mesh.triangle_count() >= 2);
 
-    for v in &mesh.vertices {
+    for i in 0..mesh.vertex_count() {
+        let v = mesh.vertex(i);
         assert!(v[2] >= 0.0);
         assert!(v[2] <= p.max_height() + 1e-9);
     }
-    for n in &mesh.normals {
+    for i in 0..mesh.normal_count() {
+        let n = mesh.normal(i);
         let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
         assert!((1.0 - len).abs() < 1e-9);
     }
-    for tri in &mesh.triangles {
-        for idx in tri {
-            assert!(*idx < mesh.vertices.len());
+    for t in 0..mesh.triangle_count() {
+        for idx in mesh.triangle(t) {
+            assert!(idx < mesh.vertex_count());
         }
     }
 }
@@ -124,8 +126,9 @@ fn block_boat_mesh_structure_is_consistent() {
 fn block_boat_mesh_clips_to_the_outer_radius() {
     let p = mesh_params();
     let mesh = p.generate_block_boat_mesh();
-    assert!(!mesh.vertices.is_empty());
-    for v in &mesh.vertices {
+    assert!(mesh.vertex_count() > 0);
+    for i in 0..mesh.vertex_count() {
+        let v = mesh.vertex(i);
         assert!(p.distance_from_flat_platform(v[0], v[1]) <= p.outer_radius() + 1e-9);
     }
 }
@@ -136,16 +139,16 @@ fn block_boat_mesh_matches_the_bowl_model_constructor_path() {
     let mesh = p.generate_block_boat_mesh();
     let model = BowlModel::new(&p, &make_default_kb_cameras());
 
-    assert_eq!(mesh.vertices.len(), model.vertex_count());
-    assert_eq!(mesh.normals.len(), model.normal_count());
-    assert_eq!(mesh.triangles.len(), model.triangle_count());
+    assert_eq!(mesh.vertex_count(), model.mesh().vertex_count());
+    assert_eq!(mesh.normal_count(), model.mesh().normal_count());
+    assert_eq!(mesh.triangle_count(), model.mesh().triangle_count());
 
-    for i in 0..model.vertex_count() {
-        assert_eq!(&mesh.vertices[i], model.vertex(i), "vertex {i}");
-        assert_eq!(&mesh.normals[i], model.normal(i), "normal {i}");
+    for i in 0..model.mesh().vertex_count() {
+        assert_eq!(mesh.vertex(i), model.mesh().vertex(i), "vertex {i}");
+        assert_eq!(mesh.normal(i), model.mesh().normal(i), "normal {i}");
     }
-    for t in 0..model.triangle_count() {
-        assert_eq!(mesh.triangles[t], model.triangle(t), "triangle {t}");
+    for t in 0..model.mesh().triangle_count() {
+        assert_eq!(mesh.triangle(t), model.mesh().triangle(t), "triangle {t}");
     }
 }
 
@@ -261,9 +264,9 @@ fn ship_scale_all_eight_cameras_see_bowl_with_weight() {
         .collect();
 
     let model = BowlModel::new(&p, &wrap_kb_cameras(&intrs, &extrs));
-    assert!(model.vertex_count() > 0);
+    assert!(model.mesh().vertex_count() > 0);
     for j in 0..8 {
-        let weighted = (0..model.vertex_count())
+        let weighted = (0..model.mesh().vertex_count())
             .filter(|i| model.baked_vertex(*i).weight[j] > 1e-9)
             .count();
         assert!(weighted > 0, "camera {j} has no weighted vertices");
@@ -294,16 +297,16 @@ fn default_params_bake_a_single_vertex_and_no_triangles() {
         &p,
         &wrap_kb_cameras(&default_intrinsics(), &default_bake_cameras()),
     );
-    assert_eq!(1, model.vertex_count());
-    assert_eq!(0, model.triangle_count());
-    let count_default = model.vertex_count();
+    assert_eq!(1, model.mesh().vertex_count());
+    assert_eq!(0, model.mesh().triangle_count());
+    let count_default = model.mesh().vertex_count();
 
     let p_centered = BowlParams::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, [0.0, 0.0]);
     let model2 = BowlModel::new(
         &p_centered,
         &wrap_kb_cameras(&default_intrinsics(), &default_bake_cameras()),
     );
-    assert_eq!(count_default, model2.vertex_count());
+    assert_eq!(count_default, model2.mesh().vertex_count());
 }
 
 #[test]
