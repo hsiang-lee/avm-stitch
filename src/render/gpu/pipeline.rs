@@ -2,17 +2,17 @@
 // camera array needs only `texture_2d_array` plus an explicit sampler.
 pub const SHADER_SOURCE: &str = include_str!("../shader.wgsl");
 
-fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
-    wgpu::VertexBufferLayout {
-        array_stride: crate::bowl::PACKED_VERTEX_SIZE as u64,
-        step_mode: wgpu::VertexStepMode::Vertex,
-        attributes: VertexAttributes::SLICE,
-    }
-}
-
 struct VertexAttributes;
 
 impl VertexAttributes {
+    fn layout() -> wgpu::VertexBufferLayout<'static> {
+        wgpu::VertexBufferLayout {
+            array_stride: crate::bowl::PACKED_VERTEX_SIZE as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: Self::SLICE,
+        }
+    }
+
     const ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
         0 => Float32x3,
         1 => Float32x3,
@@ -44,7 +44,7 @@ pub(super) fn stitch_pipeline(
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[Some(vertex_layout())],
+                buffers: &[Some(VertexAttributes::layout())],
             },
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,
@@ -80,7 +80,7 @@ pub(super) fn stitch_pipeline(
 
 #[cfg(test)]
 mod tests {
-    use super::{vertex_layout, VertexAttributes, SHADER_SOURCE};
+    use super::{VertexAttributes, SHADER_SOURCE};
 
     use crate::bowl::{
         BakedVertex, BowlModel, BowlParams, PackedVertex, NUM_UV_SLOTS, NUM_WEIGHT_SLOTS,
@@ -210,8 +210,11 @@ mod tests {
         for attr in &attrs[2..] {
             assert_eq!(wgpu::VertexFormat::Float32x4, attr.format);
         }
-        assert_eq!(PACKED_VERTEX_SIZE as u64, vertex_layout().array_stride);
-        assert_eq!(8, vertex_layout().attributes.len());
+        assert_eq!(
+            PACKED_VERTEX_SIZE as u64,
+            VertexAttributes::layout().array_stride
+        );
+        assert_eq!(8, VertexAttributes::layout().attributes.len());
     }
 
     #[test]
