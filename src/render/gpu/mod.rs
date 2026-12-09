@@ -73,12 +73,12 @@ impl Gpu {
     /// a usable format.
     pub fn for_window(
         target: impl Into<wgpu::SurfaceTarget<'static>>,
-        width: u32,
-        height: u32,
+        size: (u32, u32),
         vertices: &[PackedVertex],
         indices: &[u32],
         images: &[image::RgbaImage],
     ) -> Result<Self, RenderError> {
+        let (width, height) = size;
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let surface = instance
             .create_surface(target)
