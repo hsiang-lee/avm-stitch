@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::config::Config;
-use avm_stitch::render::{OrbitController, PackedVertex, WindowApp};
+use avm_stitch::render::{OrbitController, WindowApp};
 
 const DEFAULT_DATA_DIR: &str = "examples/data_8";
 
@@ -55,10 +55,8 @@ fn run(data_dir: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
                 .map(|image| image.to_rgba8())
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let vertices = PackedVertex::vertex_buffer(&model);
-    let indices = PackedVertex::index_buffer(&model);
     let controller = OrbitController::from_home(&bowl);
     println!("Controls:  LMB=rotate  RMB=zoom  MMB=pan");
-    WindowApp::new(vertices, indices, images, controller).run()?;
+    WindowApp::new(&model, images, controller).run()?;
     Ok(())
 }

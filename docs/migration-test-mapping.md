@@ -304,18 +304,18 @@ four views through the offscreen path.
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_stitch_scene.cpp` | `BowlGeometryPositionAttributeCorrect` | `src/render/vertex.rs::position_and_normal_use_the_osg_render_basis` | ported |
-| `test_stitch_scene.cpp` | `BowlGeometryUVArraysExist` | `src/render/vertex.rs::from_baked_packs_two_cameras_per_uv_slot_and_four_per_weight_slot` | ported |
-| `test_stitch_scene.cpp` | `BowlGeometryWeightArraysExist` | `src/render/vertex.rs::from_baked_packs_two_cameras_per_uv_slot_and_four_per_weight_slot` | ported |
-| `test_stitch_scene.cpp` | `BowlGeometryIndexCount` | `src/render/vertex.rs::scene_data_packs_the_bowl_mesh_and_index_buffer` | ported |
-| `test_stitch_scene.cpp` | `BowlGeometryNormalBinding` | `src/render/vertex.rs::position_and_normal_use_the_osg_render_basis` | ported |
-| `test_stitch_scene.cpp` | `EmptySlotsZeroPaddedWhenBakingFourCameras` | `src/render/vertex.rs::from_baked_zero_fills_cameras_beyond_eight` | ported |
-| `test_stitch_scene.cpp` | `EmptySlotsZeroPaddedWhenBakingTwoCameras` | `src/render/vertex.rs::from_baked_zero_fills_cameras_beyond_eight` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryPositionAttributeCorrect` | `src/render/gpu/pipeline.rs::position_and_normal_use_the_osg_render_basis` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryUVArraysExist` | `src/render/gpu/pipeline.rs::from_baked_packs_two_cameras_per_uv_slot_and_four_per_weight_slot` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryWeightArraysExist` | `src/render/gpu/pipeline.rs::from_baked_packs_two_cameras_per_uv_slot_and_four_per_weight_slot` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryIndexCount` | `src/render/gpu/pipeline.rs::bowl_model_packs_the_mesh_and_index_buffer` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryNormalBinding` | `src/render/gpu/pipeline.rs::position_and_normal_use_the_osg_render_basis` | ported |
+| `test_stitch_scene.cpp` | `EmptySlotsZeroPaddedWhenBakingFourCameras` | `src/render/gpu/pipeline.rs::from_baked_zero_fills_cameras_beyond_eight` | ported |
+| `test_stitch_scene.cpp` | `EmptySlotsZeroPaddedWhenBakingTwoCameras` | `src/render/gpu/pipeline.rs::from_baked_zero_fills_cameras_beyond_eight` | ported |
 | `test_stitch_scene.cpp` | `ShaderSources_VertexCompilesSyntactically` | `src/render/gpu/pipeline.rs::shader_parses_and_validates_with_naga` | ported |
 | `test_stitch_scene.cpp` | `ShaderSources_FragmentCompilesSyntactically` | `src/render/gpu/pipeline.rs::shader_parses_and_validates_with_naga` | ported |
 | `test_stitch_scene.cpp` | `ShaderSources_All8CamerasUnrolled` | ① GLSL 展开 8 路采样是参考实现的实现细节；Rust shader 同样显式展开 8 路（与参考语义一致，避免动态采样器数组下标），由 `shader_parses_and_validates_with_naga` 与离屏逐层采样用例覆盖 | exempt |
 | `test_stitch_scene.cpp` | `CameraTextureArraySetsCorrectSize` | ③ `osg::Texture2DArray::setImage` 的内部尺寸断言，wgpu 侧由纹理创建参数与渲染路径覆盖 | exempt |
-| `test_stitch_scene.cpp` | `NumCamerasComesFromBakedBowl` | `src/render/vertex.rs::scene_data_packs_the_bowl_mesh_and_index_buffer` | ported |
+| `test_stitch_scene.cpp` | `NumCamerasComesFromBakedBowl` | `src/render/gpu/pipeline.rs::bowl_model_packs_the_mesh_and_index_buffer` | ported |
 | `test_stitch_scene.cpp` | `RootNonNullGroup` | ③ `osg::Group` 根节点结构断言；wgpu 渲染路径没有场景图 | exempt |
 | `test_stitch_scene.cpp` | `ProgramAttached` | ③ `osg::StateSet` 程序绑定断言；wgpu 用固定管线对象 | exempt |
 | `test_stitch_scene.cpp` | `UploadCameraImages_DoesNotCrash` | `tests/render/offscreen.rs::every_camera_slot_samples_its_own_layer_and_uv_slot` | ported |

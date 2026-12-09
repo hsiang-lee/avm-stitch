@@ -3,7 +3,7 @@
 use nalgebra::{Matrix4, Point3, Vector3};
 
 use crate::bowl::{BowlParams, ClipPlanes, ViewPose};
-use crate::render::to_render_basis;
+use crate::bowl::to_render_basis;
 
 const ROTATE_DEG_PER_PIXEL: f64 = 0.005 * (180.0 / std::f64::consts::PI);
 const ZOOM_PER_PIXEL: f64 = 0.01;
@@ -263,7 +263,7 @@ fn wgpu_perspective(fov_y_deg: f32, aspect: f32, near: f32, far: f32) -> Matrix4
 mod tests {
     use super::*;
     use crate::bowl::{BowlParams, ClipPlanes, ViewPose};
-    use crate::render::to_render_basis;
+    use crate::bowl::to_render_basis;
 
     /// Local copies of the per-pixel sensitivities: a change in the production
     /// constants must fail these tests instead of moving the expectation with it.

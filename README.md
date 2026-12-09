@@ -297,7 +297,7 @@ The geometry and blend-weight algorithms are independent of N. The 8-camera cap 
 
 | Bottleneck | Location | Current state |
 |---|---|---|
-| Vertex attribute layout | `avm_stitch::render::vertex` slot constants | UV: 4 × vec4 (locations 2-5); weights: 2 × vec4 (locations 6-7) |
+| Vertex attribute layout | `avm_stitch::bowl` slot constants | UV: 4 × vec4 (locations 2-5); weights: 2 × vec4 (locations 6-7) |
 | Fragment shader | `shader.wgsl` | 8 unrolled camera branches |
 
 For 16 cameras:

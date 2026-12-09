@@ -82,9 +82,12 @@ fn data_4_derives_bowl_params_from_the_car_block() {
 fn data_4_bakes_a_non_empty_bowl_with_visible_vertices() {
     let cal = load("data_4");
     let model = BowlModel::new(&cal.bowl_params(), &cal.cameras);
-    assert!(model.mesh().vertex_count() > 0);
-    assert!(model.mesh().triangle_count() > 0);
-    assert_eq!(4, model.baked_num_cameras());
+    let vertices = model.vertex_buffer();
+    assert!(!vertices.is_empty());
+    assert!(!model.index_buffer().is_empty());
+    // Four cameras fill only the first weight slot (cameras 0-3).
+    assert_eq!(4, cal.cameras.len());
+    assert!(vertices.iter().all(|v| v.weights[1].iter().all(|w| *w == 0.0)));
     assert!(model.has_visible_vertices());
 }
 

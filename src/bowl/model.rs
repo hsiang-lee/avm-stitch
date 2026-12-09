@@ -5,6 +5,7 @@ use nalgebra::Vector3;
 use crate::bowl::blend::BlendWeightsCalculator;
 use crate::bowl::mesh::Mesh;
 use crate::bowl::params::BowlParams;
+use crate::bowl::vertex::PackedVertex;
 use crate::camera::{Camera, DEFAULT_EDGE_FEATHER_PX};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -38,19 +39,42 @@ impl BowlModel {
         }
     }
 
-    pub fn mesh(&self) -> &Mesh {
+    pub(crate) fn mesh(&self) -> &Mesh {
         &self.mesh
     }
 
-    pub fn baked_num_cameras(&self) -> usize {
+    pub(crate) fn baked_num_cameras(&self) -> usize {
         self.baked_vertices
             .first()
             .map(|v| v.weight.len())
             .unwrap_or(0)
     }
 
-    pub fn baked_vertex(&self, i: usize) -> &BakedVertex {
+    pub(crate) fn baked_vertex(&self, i: usize) -> &BakedVertex {
         &self.baked_vertices[i]
+    }
+
+    pub fn vertex_buffer(&self) -> Vec<PackedVertex> {
+        (0..self.mesh().vertex_count())
+            .map(|i| {
+                PackedVertex::from_baked(
+                    self.mesh().vertex(i),
+                    self.mesh().normal(i),
+                    self.baked_vertex(i),
+                )
+            })
+            .collect()
+    }
+
+    pub fn index_buffer(&self) -> Vec<u32> {
+        let mut indices = Vec::with_capacity(self.mesh().triangle_count() * 3);
+        for t in 0..self.mesh().triangle_count() {
+            let triangle = self.mesh().triangle(t);
+            indices.push(triangle[0] as u32);
+            indices.push(triangle[1] as u32);
+            indices.push(triangle[2] as u32);
+        }
+        indices
     }
 
     pub fn has_visible_vertices(&self) -> bool {

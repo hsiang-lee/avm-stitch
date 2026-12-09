@@ -2,7 +2,7 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
 use crate::render::error::RenderError;
-use crate::render::vertex::{PackedVertex, MAX_CAMERAS};
+use crate::bowl::{PackedVertex, MAX_CAMERAS};
 
 use super::{Gpu, CAMERA_FORMAT};
 

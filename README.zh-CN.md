@@ -297,7 +297,7 @@ cargo test --test render
 
 | 瓶颈 | 位置 | 现状 |
 |---|---|---|
-| 顶点属性布局 | `avm_stitch::render::vertex` 槽常量 | UV：4 × vec4（location 2-5）；权重：2 × vec4（location 6-7） |
+| 顶点属性布局 | `avm_stitch::bowl` 槽常量 | UV：4 × vec4（location 2-5）；权重：2 × vec4（location 6-7） |
 | 片元 shader | `shader.wgsl` | 8 段展开的相机分支 |
 
 扩展到 16 路：

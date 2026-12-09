@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use crate::render::gpu::{FrameDrawn, Gpu};
-use crate::render::{PackedVertex, ViewerError, BACKGROUND_CLEAR};
+use crate::bowl::{BowlModel, PackedVertex};
+use crate::render::{ViewerError, BACKGROUND_CLEAR};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -33,13 +34,13 @@ pub struct WindowApp {
 
 impl WindowApp {
     pub fn new(
-        vertices: Vec<PackedVertex>,
-        indices: Vec<u32>,
+        model: &BowlModel,
         images: Vec<image::RgbaImage>,
         controller: OrbitController,
     ) -> Self {
+        let pending = Some((model.vertex_buffer(), model.index_buffer(), images));
         Self {
-            pending: Some((vertices, indices, images)),
+            pending,
             controller,
             window: None,
             gpu: None,

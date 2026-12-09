@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::config::Config;
 use avm_stitch::render::{
-    render_all_views_with, OrbitCamera, PackedVertex, RenderError, BACKGROUND_CLEAR,
+    render_all_views_with, OrbitCamera, RenderError, BACKGROUND_CLEAR,
 };
 
 const WIDTH: u32 = 960;
@@ -50,8 +50,8 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
                 .expect("camera image must load")
         })
         .collect();
-    let vertices = PackedVertex::vertex_buffer(&model);
-    let indices = PackedVertex::index_buffer(&model);
+    let vertices = model.vertex_buffer();
+    let indices = model.index_buffer();
 
     let poses = bowl.default_view_poses();
     let max_eye = poses

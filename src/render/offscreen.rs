@@ -1,6 +1,6 @@
 use crate::render::error::RenderError;
 use crate::render::gpu::{validate_scene, Gpu};
-use crate::render::vertex::PackedVertex;
+use crate::bowl::PackedVertex;
 
 /// Render every view offscreen with an opaque black background.
 ///

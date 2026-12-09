@@ -3,10 +3,11 @@
 //! use a screen-covering triangle so the assertion isolates the shader weight
 //! gate; the bowl case uses cameras that actually look at the bowl.
 
-use avm_stitch::bowl::{BowlModel, BowlParams, ClipPlanes, ViewPose};
+use avm_stitch::bowl::{
+    BowlModel, BowlParams, ClipPlanes, PackedVertex, ViewPose, MAX_CAMERAS,
+};
 use avm_stitch::camera::{make_camera_model, Camera, CameraExtrinsics, CameraModelParams, KbParams};
 use avm_stitch::{Matrix3, Vector3};
-use avm_stitch::render::vertex::{PackedVertex, MAX_CAMERAS};
 use avm_stitch::render::{
     render_all_views, render_all_views_with, Gpu, OrbitCamera, RenderError,
 };
@@ -99,11 +100,7 @@ fn bowl_scene(model: &BowlModel) -> (Vec<PackedVertex>, Vec<u32>, Vec<image::Rgb
             )
         })
         .collect();
-    (
-        PackedVertex::vertex_buffer(model),
-        PackedVertex::index_buffer(model),
-        images,
-    )
+    (model.vertex_buffer(), model.index_buffer(), images)
 }
 
 /// Screen-covering triangle in the y-up render basis, seen from above.
@@ -239,8 +236,10 @@ fn is_black(pixel: [u8; 4]) -> bool {
 #[test]
 fn bowl_cameras_bake_visible_vertices() {
     let model = bowl_model();
-    let visible = (0..model.mesh().vertex_count())
-        .filter(|i| model.baked_vertex(*i).weight.iter().any(|w| *w > 0.001))
+    let visible = model
+        .vertex_buffer()
+        .iter()
+        .filter(|v| v.weights.iter().flatten().any(|w| *w > 0.001))
         .count();
     assert!(
         visible > 0,
@@ -597,11 +596,7 @@ fn ship_scene(bowl: &BowlParams) -> (Vec<PackedVertex>, Vec<u32>, Vec<image::Rgb
             )
         })
         .collect();
-    (
-        PackedVertex::vertex_buffer(&model),
-        PackedVertex::index_buffer(&model),
-        images,
-    )
+    (model.vertex_buffer(), model.index_buffer(), images)
 }
 
 /// The four default views. `clip_bowl` supplies the clip planes; this case only
