@@ -35,15 +35,6 @@ pub enum ViewerError {
     Render(#[from] RenderError),
 }
 
-fn set_button(buttons: &mut DragButtons, button: MouseButton, pressed: bool) {
-    match button {
-        MouseButton::Left => buttons.left = pressed,
-        MouseButton::Right => buttons.right = pressed,
-        MouseButton::Middle => buttons.middle = pressed,
-        _ => {}
-    }
-}
-
 pub struct WindowApp {
     /// CPU-side copies, dropped as soon as they are uploaded.
     pending: Option<(Vec<PackedVertex>, Vec<u32>, Vec<image::RgbaImage>)>,
@@ -114,11 +105,13 @@ impl WindowApp {
     }
 
     fn handle_mouse_input(&mut self, button_state: ElementState, button: MouseButton) {
-        set_button(
-            &mut self.buttons,
-            button,
-            button_state == ElementState::Pressed,
-        );
+        let pressed = button_state == ElementState::Pressed;
+        match button {
+            MouseButton::Left => self.buttons.left = pressed,
+            MouseButton::Right => self.buttons.right = pressed,
+            MouseButton::Middle => self.buttons.middle = pressed,
+            _ => {}
+        }
         if !self.buttons.any() {
             self.last_cursor = None;
         }
