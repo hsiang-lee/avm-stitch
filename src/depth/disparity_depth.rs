@@ -16,18 +16,9 @@ pub struct DisparityDepthMap {
     depth: Vec<f32>,
     valid: Vec<u8>,
     width: usize,
-    height: usize,
 }
 
 impl DisparityDepthMap {
-    pub fn width(&self) -> usize {
-        self.width
-    }
-
-    pub fn height(&self) -> usize {
-        self.height
-    }
-
     pub fn depth(&self, row: usize, col: usize) -> f32 {
         self.depth[row * self.width + col]
     }
@@ -38,10 +29,6 @@ impl DisparityDepthMap {
 
     pub fn depth_data(&self) -> &[f32] {
         &self.depth
-    }
-
-    pub fn valid_data(&self) -> &[u8] {
-        &self.valid
     }
 }
 
@@ -64,7 +51,6 @@ pub fn depth_from_disparity(
         depth: vec![0.0; count],
         valid: vec![0; count],
         width,
-        height,
     };
     if width == 0 || height == 0 || disparity.len() < count {
         return map;

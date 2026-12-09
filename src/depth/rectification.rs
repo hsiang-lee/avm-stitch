@@ -9,8 +9,6 @@ use crate::camera::CameraExtrinsics;
 #[derive(Clone, Copy, Debug)]
 pub struct RectificationBasis {
     e1: Vector3<f64>,
-    e2: Vector3<f64>,
-    e3: Vector3<f64>,
     m1: Matrix3<f64>,
     m2: Matrix3<f64>,
     baseline: f64,
@@ -19,14 +17,6 @@ pub struct RectificationBasis {
 impl RectificationBasis {
     pub fn e1(&self) -> Vector3<f64> {
         self.e1
-    }
-
-    pub fn e2(&self) -> Vector3<f64> {
-        self.e2
-    }
-
-    pub fn e3(&self) -> Vector3<f64> {
-        self.e3
     }
 
     pub fn m1(&self) -> &Matrix3<f64> {
@@ -91,8 +81,6 @@ pub fn make_rectification_basis(
 
     RectificationBasis {
         e1,
-        e2,
-        e3,
         m1,
         m2,
         baseline,
