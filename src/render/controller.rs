@@ -87,6 +87,14 @@ impl DragButtons {
     }
 }
 
+/// Which mouse button a press/release refers to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragButton {
+    Left,
+    Right,
+    Middle,
+}
+
 #[derive(Clone, Debug)]
 pub struct OrbitController {
     target: [f64; 3],
@@ -96,6 +104,8 @@ pub struct OrbitController {
     up: [f64; 3],
     clip: ClipPlanes,
     fovy_deg: f64,
+    buttons: DragButtons,
+    last_cursor: Option<(f64, f64)>,
 }
 
 impl OrbitController {
@@ -125,6 +135,8 @@ impl OrbitController {
             up: normalize(to_render_basis(pose.up)),
             clip,
             fovy_deg: pose.fovy_deg,
+            buttons: DragButtons::default(),
+            last_cursor: None,
         }
     }
 
@@ -199,12 +211,38 @@ impl OrbitController {
         self.target = add(self.target, shift);
     }
 
-    /// LMB rotates, RMB dollies, MMB pans.
-    pub fn drag(&mut self, mode: DragMode, dx: f64, dy: f64, viewport_height: u32) {
-        match mode {
-            DragMode::Rotate => self.rotate(dx, dy),
-            DragMode::Zoom => self.zoom(-dy),
-            DragMode::Pan => self.pan(dx, dy, viewport_height),
+    /// Records one button transition; releasing the last held button ends the
+    /// drag, so the next press starts without a stale delta.
+    pub fn press(&mut self, button: DragButton, pressed: bool) {
+        match button {
+            DragButton::Left => self.buttons.left = pressed,
+            DragButton::Right => self.buttons.right = pressed,
+            DragButton::Middle => self.buttons.middle = pressed,
+        }
+        if !self.buttons.any() {
+            self.last_cursor = None;
+        }
+    }
+
+    /// Feeds a cursor position: the first call only records it, later calls
+    /// apply the delta under whatever button is held.
+    pub fn cursor_moved(&mut self, position: (f64, f64), viewport_height: u32) {
+        let Some(previous) = self.last_cursor.replace(position) else {
+            return;
+        };
+        self.drag(
+            (position.0 - previous.0, position.1 - previous.1),
+            viewport_height,
+        );
+    }
+
+    /// LMB rotates, RMB dollies, MMB pans; the mode follows the held buttons.
+    pub fn drag(&mut self, delta: (f64, f64), viewport_height: u32) {
+        match self.buttons.mode() {
+            Some(DragMode::Rotate) => self.rotate(delta.0, delta.1),
+            Some(DragMode::Zoom) => self.zoom(-delta.1),
+            Some(DragMode::Pan) => self.pan(delta.0, delta.1, viewport_height),
+            None => {}
         }
     }
 

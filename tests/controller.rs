@@ -219,12 +219,13 @@ fn drag_mode_maps_left_right_and_middle() {
 
 #[test]
 fn left_drag_rotates_and_keeps_the_distance() {
-    use avm_stitch::render::controller::DragMode;
+    use avm_stitch::render::controller::DragButton;
 
     let mut controller = home_controller();
     let (eye, target, distance) = snapshot(&controller);
 
-    controller.drag(DragMode::Rotate, 90.0, 0.0, VIEWPORT_HEIGHT);
+    controller.press(DragButton::Left, true);
+    controller.drag((90.0, 0.0), VIEWPORT_HEIGHT);
 
     assert!(close(controller.target(), target, 1e-12));
     assert!((controller.distance() - distance).abs() < 1e-12);
@@ -252,7 +253,7 @@ fn horizontal_drag_decreases_yaw() {
 /// to pitch; a single-axis drag cannot tell the two apart.
 #[test]
 fn rotate_moves_yaw_and_pitch_independently() {
-    use avm_stitch::render::controller::DragMode;
+    use avm_stitch::render::controller::DragButton;
 
     let mut yaw_reference = home_controller();
     yaw_reference.rotate(90.0, 0.0);
@@ -260,7 +261,8 @@ fn rotate_moves_yaw_and_pitch_independently() {
     pitch_reference.rotate(0.0, 40.0);
 
     let mut controller = home_controller();
-    controller.drag(DragMode::Rotate, 90.0, 40.0, VIEWPORT_HEIGHT);
+    controller.press(DragButton::Left, true);
+    controller.drag((90.0, 40.0), VIEWPORT_HEIGHT);
 
     assert!((controller.yaw_deg() - yaw_reference.yaw_deg()).abs() < 1e-9);
     assert!((controller.pitch_deg() - pitch_reference.pitch_deg()).abs() < 1e-9);
@@ -268,12 +270,13 @@ fn rotate_moves_yaw_and_pitch_independently() {
 
 #[test]
 fn right_drag_zooms_without_moving_the_target() {
-    use avm_stitch::render::controller::DragMode;
+    use avm_stitch::render::controller::DragButton;
 
     let mut controller = home_controller();
     let (_, target, distance) = snapshot(&controller);
 
-    controller.drag(DragMode::Zoom, 0.0, -100.0, VIEWPORT_HEIGHT);
+    controller.press(DragButton::Right, true);
+    controller.drag((0.0, -100.0), VIEWPORT_HEIGHT);
 
     assert!(close(controller.target(), target, 1e-12));
     assert!(controller.distance() < distance);
@@ -281,12 +284,13 @@ fn right_drag_zooms_without_moving_the_target() {
 
 #[test]
 fn middle_drag_pans_and_keeps_the_distance() {
-    use avm_stitch::render::controller::DragMode;
+    use avm_stitch::render::controller::DragButton;
 
     let mut controller = home_controller();
     let (eye, target, distance) = snapshot(&controller);
 
-    controller.drag(DragMode::Pan, 80.0, -30.0, VIEWPORT_HEIGHT);
+    controller.press(DragButton::Middle, true);
+    controller.drag((80.0, -30.0), VIEWPORT_HEIGHT);
 
     assert!(norm(sub(controller.target(), target)) > 1e-6);
     assert!(close(sub(controller.eye(), eye), sub(controller.target(), target), 1e-9));

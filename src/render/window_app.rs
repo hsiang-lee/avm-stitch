@@ -9,7 +9,7 @@ use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-use crate::render::controller::{DragButtons, OrbitController};
+use crate::render::controller::{DragButton, OrbitController};
 
 /// Logical size of the interactive window before the window manager resizes it.
 pub const WINDOW_WIDTH: u32 = 1280;
@@ -41,8 +41,6 @@ pub struct WindowApp {
     controller: OrbitController,
     window: Option<Arc<Window>>,
     gpu: Option<Gpu>,
-    last_cursor: Option<(f64, f64)>,
-    buttons: DragButtons,
     error: Option<ViewerError>,
 }
 
@@ -58,8 +56,6 @@ impl WindowApp {
             controller,
             window: None,
             gpu: None,
-            last_cursor: None,
-            buttons: DragButtons::default(),
             error: None,
         }
     }
@@ -107,33 +103,19 @@ impl WindowApp {
     fn handle_mouse_input(&mut self, button_state: ElementState, button: MouseButton) {
         let pressed = button_state == ElementState::Pressed;
         match button {
-            MouseButton::Left => self.buttons.left = pressed,
-            MouseButton::Right => self.buttons.right = pressed,
-            MouseButton::Middle => self.buttons.middle = pressed,
+            MouseButton::Left => self.controller.press(DragButton::Left, pressed),
+            MouseButton::Right => self.controller.press(DragButton::Right, pressed),
+            MouseButton::Middle => self.controller.press(DragButton::Middle, pressed),
             _ => {}
-        }
-        if !self.buttons.any() {
-            self.last_cursor = None;
         }
     }
 
     fn handle_cursor_moved(&mut self, position: PhysicalPosition<f64>) {
-        let now = (position.x, position.y);
-        let delta = self
-            .last_cursor
-            .map(|last| (now.0 - last.0, now.1 - last.1));
-        self.last_cursor = Some(now);
-        let Some((dx, dy)) = delta else {
+        let Some(window) = self.window.as_ref() else {
             return;
         };
-        let Some(mode) = self.buttons.mode() else {
-            return;
-        };
-        let Some(window) = self.window.clone() else {
-            return;
-        };
-        self.controller
-            .drag(mode, dx, dy, window.inner_size().height.max(1));
+        let height = window.inner_size().height.max(1);
+        self.controller.cursor_moved((position.x, position.y), height);
         window.request_redraw();
     }
 
