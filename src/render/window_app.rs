@@ -2,10 +2,8 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::render::gpu::{FrameRequest, Gpu};
-use crate::render::{
-    PackedVertex, ReadbackError, RenderError, RenderTarget, BACKGROUND_CLEAR,
-};
+use crate::render::gpu::{FrameDrawn, Gpu};
+use crate::render::{PackedVertex, ReadbackError, RenderError, BACKGROUND_CLEAR};
 use thiserror::Error;
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
@@ -44,6 +42,15 @@ pub enum ViewerError {
 impl From<ReadbackError> for ViewerError {
     fn from(error: ReadbackError) -> Self {
         Self::Screenshot(error.to_string())
+    }
+}
+
+/// A capture that fails inside the GPU path is still a screenshot failure: the
+/// caller asked for a file and the viewer reports that it did not get one.
+fn surface_error(error: RenderError) -> ViewerError {
+    match error {
+        RenderError::Readback(message) => ViewerError::Screenshot(message),
+        other => ViewerError::Render(other),
     }
 }
 
@@ -234,62 +241,40 @@ impl WindowApp {
         Ok((window, gpu))
     }
 
-    fn render_frame(&self, screenshot: Option<&Path>) -> Result<FrameOutcome, ViewerError> {
+    fn draw_frame(&self, screenshot: Option<&Path>) -> Result<FrameOutcome, ViewerError> {
         let (Some(window), Some(gpu)) = (self.window.as_ref(), self.gpu.as_ref()) else {
             return Ok(FrameOutcome::skipped());
         };
-        let frame = match gpu.acquire()? {
-            FrameRequest::Ready(frame) => frame,
-            FrameRequest::Retry => {
-                window.request_redraw();
-                return Ok(FrameOutcome::skipped());
-            }
-            FrameRequest::Idle => return Ok(FrameOutcome::skipped()),
-        };
         let size = window.inner_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
-        let view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = gpu.encoder("avm-window-encoder");
-        let aspect = width as f32 / height as f32;
-        gpu.render(
-            &mut encoder,
-            RenderTarget {
-                color: &view,
-                depth: gpu.depth_attachment(),
-            },
-            &self.controller.view_spec(aspect),
-            CLEAR,
-        )?;
-        gpu.submit(encoder);
-        if let Some(path) = screenshot {
-            self.capture_surface(&frame.texture, path)?;
+        let spec = self.controller.view_spec(width as f32 / height as f32);
+        match gpu
+            .draw_surface_frame(&spec, CLEAR, screenshot.is_some())
+            .map_err(surface_error)?
+        {
+            FrameDrawn::Presented { captured } => {
+                if let (Some(path), Some(rgba)) = (screenshot, captured) {
+                    Self::write_pixels_to_png(path, width, height, rgba)?;
+                }
+                Ok(FrameOutcome::presented(screenshot.is_some()))
+            }
+            FrameDrawn::Retry => {
+                window.request_redraw();
+                Ok(FrameOutcome::skipped())
+            }
+            FrameDrawn::Idle => Ok(FrameOutcome::skipped()),
         }
-        gpu.present(frame);
-        Ok(FrameOutcome::presented(screenshot.is_some()))
     }
 
-    /// Fails loudly when the adapter cannot map the copy instead of writing
-    /// nothing to the file the caller asked for.
-    fn capture_surface(
-        &self,
-        texture: &wgpu::Texture,
+    /// The pixels are the surface's, so a buffer that does not match the window
+    /// size is a failure rather than a file to write.
+    fn write_pixels_to_png(
         path: &Path,
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
     ) -> Result<(), ViewerError> {
-        let (Some(window), Some(gpu)) = (self.window.as_ref(), self.gpu.as_ref()) else {
-            return Ok(());
-        };
-        let size = window.inner_size();
-        let width = size.width.max(1);
-        let height = size.height.max(1);
-        let readback = gpu.readback(width, height);
-        let mut encoder = gpu.encoder("avm-screenshot-encoder");
-        readback.copy_from_texture(&mut encoder, texture);
-        gpu.submit(encoder);
-        let rgba = readback.read_opaque(gpu.format())?;
-
         let image = image::RgbaImage::from_raw(width, height, rgba)
             .ok_or_else(|| ViewerError::Screenshot("frame buffer size does not match".into()))?;
         image
@@ -346,8 +331,7 @@ impl WindowApp {
         } else {
             self.screenshot.as_deref()
         };
-        let outcome = self.render_frame(screenshot);
-        match outcome {
+        match self.draw_frame(screenshot) {
             Ok(outcome) => {
                 self.screenshot_taken |= outcome.screenshot;
                 if outcome.presented {

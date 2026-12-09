@@ -5,6 +5,8 @@ mod scene;
 
 use crate::render::error::RenderError;
 use crate::render::readback::TextureReadback;
+use crate::render::target::RenderTarget;
+use crate::render::view::ViewSpec;
 
 use scene::Scene;
 
@@ -37,6 +39,15 @@ pub enum FrameRequest {
     // surface lost/outdated: reconfigured, caller should ask again
     Retry,
     // timeout/occluded: no frame, caller should wait
+    Idle,
+}
+
+/// One surface frame: what the draw attempt produced.
+pub enum FrameDrawn {
+    Presented { captured: Option<Vec<u8>> },
+    /// Surface lost or outdated; it was reconfigured, ask for another redraw.
+    Retry,
+    /// Timeout or occluded: no frame this time.
     Idle,
 }
 
@@ -159,7 +170,7 @@ impl Gpu {
         self.format
     }
 
-    pub fn acquire(&self) -> Result<FrameRequest, RenderError> {
+    fn acquire(&self) -> Result<FrameRequest, RenderError> {
         let Some(state) = self.surface.as_ref() else {
             return Ok(FrameRequest::Idle);
         };
@@ -231,12 +242,14 @@ impl Gpu {
 
     /// The window path owns exactly one depth attachment for the surface, kept
     /// in step with the surface configuration by [`Self::resize_surface`].
-    pub fn depth_attachment(&self) -> &wgpu::TextureView {
-        &self
-            .surface
+    fn depth_attachment(&self) -> &wgpu::TextureView {
+        &self.surface_state().depth_attachment
+    }
+
+    fn surface_state(&self) -> &SurfaceState {
+        self.surface
             .as_ref()
             .expect("the window render path runs on a surface-backed Gpu")
-            .depth_attachment
     }
 
     pub fn encoder(&self, label: &str) -> wgpu::CommandEncoder {
@@ -248,8 +261,54 @@ impl Gpu {
         self.queue.submit([encoder.finish()]);
     }
 
-    pub fn present(&self, frame: wgpu::SurfaceTexture) {
+    fn present(&self, frame: wgpu::SurfaceTexture) {
         self.queue.present(frame);
+    }
+
+    /// Acquires the next surface frame, draws `view` into it, optionally reads
+    /// the pixels back, then presents. Nothing about the swapchain leaks out.
+    pub fn draw_surface_frame(
+        &self,
+        view: &ViewSpec,
+        clear: wgpu::Color,
+        capture: bool,
+    ) -> Result<FrameDrawn, RenderError> {
+        let frame = match self.acquire()? {
+            FrameRequest::Ready(frame) => frame,
+            FrameRequest::Retry => return Ok(FrameDrawn::Retry),
+            FrameRequest::Idle => return Ok(FrameDrawn::Idle),
+        };
+        let state = self.surface_state();
+        let (width, height) = (state.config.width, state.config.height);
+        let color = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self.encoder("avm-window-encoder");
+        self.render(
+            &mut encoder,
+            RenderTarget {
+                color: &color,
+                depth: self.depth_attachment(),
+            },
+            view,
+            clear,
+        )?;
+        self.submit(encoder);
+
+        // The copy has to read the very texture the frame presents, so it is
+        // queued before the frame leaves this function.
+        let captured = if capture {
+            let readback = self.readback(width, height);
+            let mut encoder = self.encoder("avm-screenshot-encoder");
+            readback.copy_from_texture(&mut encoder, &frame.texture);
+            self.submit(encoder);
+            Some(readback.read_opaque(self.format())?)
+        } else {
+            None
+        };
+
+        self.present(frame);
+        Ok(FrameDrawn::Presented { captured })
     }
 
     pub fn readback(&self, width: u32, height: u32) -> TextureReadback {
