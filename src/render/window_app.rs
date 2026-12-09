@@ -299,59 +299,46 @@ impl WindowApp {
         } else {
             self.screenshot.as_deref()
         };
-        let drawn = match (self.window.as_ref(), self.gpu.as_ref()) {
-            (Some(window), Some(gpu)) => {
-                let size = window.inner_size();
-                let width = size.width.max(1);
-                let height = size.height.max(1);
-                let spec = self.controller.view_spec(width as f32 / height as f32);
-                match gpu
-                    .draw_surface_frame(&spec, CLEAR, screenshot.is_some())
-                    .map_err(surface_error)
-                {
-                    Ok(FrameDrawn::Presented { captured }) => {
-                        match (screenshot, captured) {
-                            (Some(path), Some(rgba)) => {
-                                Self::write_pixels_to_png(path, width, height, rgba)
-                            }
-                            _ => Ok(()),
-                        }
-                        .map(|()| FrameOutcome::presented(screenshot.is_some()))
-                    }
-                    Ok(FrameDrawn::Retry) => {
-                        window.request_redraw();
-                        Ok(FrameOutcome::skipped())
-                    }
-                    Ok(FrameDrawn::Idle) => Ok(FrameOutcome::skipped()),
-                    Err(error) => Err(error),
-                }
-            }
-            _ => Ok(FrameOutcome::skipped()),
+        let (Some(window), Some(gpu)) = (self.window.as_ref(), self.gpu.as_ref()) else {
+            return;
         };
-        match drawn {
-            Ok(outcome) => {
-                self.screenshot_taken |= outcome.screenshot;
-                if outcome.presented {
-                    if let Some(size) = self.window.as_ref().map(|window| window.inner_size()) {
-                        self.presented_size = Some((size.width.max(1), size.height.max(1)));
+        let size = window.inner_size();
+        let (width, height) = (size.width.max(1), size.height.max(1));
+        let spec = self.controller.view_spec(width as f32 / height as f32);
+
+        let outcome = match gpu.draw_surface_frame(&spec, CLEAR, screenshot.is_some()) {
+            Ok(FrameDrawn::Presented { captured }) => {
+                if let (Some(path), Some(rgba)) = (screenshot, captured) {
+                    if let Err(error) = Self::write_pixels_to_png(path, width, height, rgba) {
+                        self.error = Some(error);
+                        event_loop.exit();
+                        return;
                     }
                 }
-                let (frames_drawn, step) = next_step(outcome, self.frames_drawn, self.frames);
-                self.frames_drawn = frames_drawn;
-                match step {
-                    FrameStep::Exit => event_loop.exit(),
-                    FrameStep::Redraw => {
-                        if let Some(window) = self.window.as_ref() {
-                            window.request_redraw();
-                        }
-                    }
-                    FrameStep::Idle => {}
-                }
+                FrameOutcome::presented(screenshot.is_some())
             }
+            Ok(FrameDrawn::Retry) => {
+                window.request_redraw();
+                FrameOutcome::skipped()
+            }
+            Ok(FrameDrawn::Idle) => FrameOutcome::skipped(),
             Err(error) => {
-                self.error = Some(error);
+                self.error = Some(surface_error(error));
                 event_loop.exit();
+                return;
             }
+        };
+
+        self.screenshot_taken |= outcome.screenshot;
+        if outcome.presented {
+            self.presented_size = Some((width, height));
+        }
+        let (frames_drawn, step) = next_step(outcome, self.frames_drawn, self.frames);
+        self.frames_drawn = frames_drawn;
+        match step {
+            FrameStep::Exit => event_loop.exit(),
+            FrameStep::Redraw => window.request_redraw(),
+            FrameStep::Idle => {}
         }
     }
 }
