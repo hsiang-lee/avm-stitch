@@ -316,10 +316,6 @@ fn compute_bowl_normals(
 mod tests {
     use super::*;
 
-    fn home_view_distance(params: &BowlParams) -> f64 {
-        12.0 * params.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS
-    }
-
     fn bowl_at_scale(scale: f64, car_center: [f64; 2]) -> BowlParams {
         BowlParams::new(
             2.0,
@@ -353,7 +349,6 @@ mod tests {
                 assert_eq!(hand_built.3[k], via_bowl.up[k], "up {k}");
             }
             assert_eq!(hand_built.4, via_bowl.fovy_deg);
-            assert_eq!(12.0 * s, home_view_distance(&params));
         }
     }
 
@@ -455,7 +450,7 @@ mod tests {
     fn default_view_poses_at_scale_one_match_historical_constants() {
         let poses = bowl_at_scale(1.0, [0.0, 0.0]).default_view_poses();
         assert_eq!(4, poses.len());
-        assert!((5.8f64.abs() - poses[0].position[0].abs()).abs() < 1e-12);
+        assert!((poses[0].position[0] - 5.8).abs() < 1e-12);
         assert!((0.0 - poses[0].position[1]).abs() < 1e-12);
         assert!((2.0 - poses[0].position[2]).abs() < 1e-12);
         assert!((0.0 - poses[0].target[0]).abs() < 1e-12);
@@ -467,7 +462,8 @@ mod tests {
             } else {
                 pose.position[0]
             };
-            assert!((5.8f64.abs() - offset.abs()).abs() < 1e-12, "pose {i}");
+            let expected_offset = if i % 2 == 0 { 5.8 } else { -5.8 };
+            assert!((offset - expected_offset).abs() < 1e-12, "pose {i}");
             assert!((2.0 - pose.position[2]).abs() < 1e-12, "pose {i}");
             assert!((0.0 - pose.target[0]).abs() < 1e-12, "pose {i}");
             assert!((0.0 - pose.target[1]).abs() < 1e-12, "pose {i}");
@@ -584,8 +580,12 @@ mod tests {
         let car = bowl_at_scale(1.0, [0.0, 0.0]).clip_planes_for(max_eye_to_target(1.0));
         let ship = bowl_at_scale(k, [0.0, 0.0]).clip_planes_for(max_eye_to_target(k));
 
-        assert!((car.near * k - ship.near).abs() < (car.near * k).abs() * 1e-6);
-        assert!((car.far * k - ship.far).abs() < (car.far * k).abs() * 1e-6);
+        let scaled_near = car.near * k;
+        let near_tolerance = scaled_near.abs() * 1e-6;
+        assert!((scaled_near - ship.near).abs() < near_tolerance);
+        let scaled_far = car.far * k;
+        let far_tolerance = scaled_far.abs() * 1e-6;
+        assert!((scaled_far - ship.far).abs() < far_tolerance);
     }
 
     /// Degenerate parameters (the all-zero default) must not panic: `clamp` with
@@ -950,11 +950,6 @@ mod tests {
         assert!(
             (p.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS * 5.8 + p.car_center()[0]
                 - poses[0].position[0])
-                .abs()
-                < 1e-12
-        );
-        assert!(
-            (12.0 * p.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS - home_view_distance(&p))
                 .abs()
                 < 1e-12
         );

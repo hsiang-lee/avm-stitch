@@ -33,7 +33,7 @@ impl Default for OcamParams {
     }
 }
 
-/// OCam uses its own degenerate epsilon (`1e-12`), not the shared `kEps`.
+/// OCam uses its own degenerate epsilon (`1e-12`), not the shared `EPS`.
 const OCAM_EPS: f64 = 1e-12;
 
 #[derive(Clone, Debug)]

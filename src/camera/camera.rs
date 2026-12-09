@@ -5,7 +5,7 @@ use crate::camera::model::ModelError;
 pub struct Camera {
     name: String,
     extrinsics: CameraExtrinsics,
-    pub(crate) model: Box<dyn CameraModel>,
+    model: Box<dyn CameraModel>,
     /// Input image for this camera; empty when the camera has no image.
     image_file: String,
 }
@@ -102,7 +102,6 @@ mod tests {
         let cam = Camera::named("front", identity_extrinsics(), model);
         let (principal, _) = cam.project_point([0.0, 0.0, 1.0]);
         assert_eq!([320.0, 240.0], principal);
-        assert_eq!(principal, cam.model.project_camera_point([0.0, 0.0, 1.0]));
     }
 
     #[test]

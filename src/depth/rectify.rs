@@ -797,6 +797,7 @@ fn warp_of_horizontal_gradient_is_monotonic_along_columns() {
 
     let out = warp(&lut, &a_img, &b_img);
     let left_is_second = matches!(lut.plan.left_side, CameraSide::Second);
+    let mut comparisons = 0usize;
     for r in 0..lut.height() {
         let mut previous: Option<u8> = None;
         for c in 0..lut.width() {
@@ -810,6 +811,7 @@ fn warp_of_horizontal_gradient_is_monotonic_along_columns() {
             }
             let value = out.left.get(c, r)[0];
             if let Some(previous) = previous {
+                comparisons += 1;
                 assert!(
                     value >= previous,
                     "row {r}: gradient dropped from {previous} to {value} at column {c}"
@@ -818,6 +820,14 @@ fn warp_of_horizontal_gradient_is_monotonic_along_columns() {
             previous = Some(value);
         }
     }
+    // data_4's front/left pair at 640x512 yields this many within-row pairs;
+    // guard that the monotonic check actually ran instead of every row keeping a
+    // single valid column.
+    const MIN_COMPARISONS: usize = 271_380;
+    assert!(
+        comparisons >= MIN_COMPARISONS,
+        "only {comparisons} column pairs compared, expected at least {MIN_COMPARISONS}"
+    );
 }
 
 fn synthetic_camera(

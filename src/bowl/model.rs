@@ -125,11 +125,11 @@ mod tests {
     use super::*;
 
     use crate::camera::{
-        make_camera_model, Camera, CameraExtrinsics, CameraModelParams, KbParams, LutParams,
+        make_camera_model, Camera, CameraExtrinsics, CameraModelParams, LutParams,
     };
     use crate::test_support::{
         arr, car_bowl_centered, default_bake_cameras, default_intrinsics, is_vertex_baked_visible,
-        is_vertex_visible_to_camera, make_coarse_bowl, make_coarse_bowl_params,
+        is_vertex_visible_to_camera, kb_params, make_coarse_bowl, make_coarse_bowl_params,
         make_default_kb_cameras, make_kb_model, make_look_at_camera, real_intrinsics, side_cameras,
         tall_bowl_params, vec3, wrap_kb_cameras,
     };
@@ -141,18 +141,6 @@ mod tests {
                 v[0].abs() < flat_x - 1e-9 && v[1].abs() < flat_y - 1e-9
             })
             .count()
-    }
-
-    fn standard_intr() -> KbParams {
-        KbParams {
-            width: 640,
-            height: 480,
-            fx: 300.0,
-            fy: 300.0,
-            cx: 320.0,
-            cy: 240.0,
-            ..KbParams::default()
-        }
     }
 
     #[test]
@@ -683,7 +671,7 @@ mod tests {
 
     #[test]
     fn point_in_rect_but_outside_the_fisheye_circle_is_invisible() {
-        let intr = standard_intr();
+        let intr = kb_params();
         let extr = CameraExtrinsics::from_rows(
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [0.0, 0.0, 5.0],
@@ -765,7 +753,7 @@ mod tests {
 
     #[test]
     fn all_invisible_vertices_keep_zero_weight_and_report_no_visibility() {
-        let intr = standard_intr();
+        let intr = kb_params();
         let extr = CameraExtrinsics::from_rows(
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [30.0, 0.0, 5.0],
@@ -787,7 +775,7 @@ mod tests {
 
     #[test]
     fn single_camera_visible_vertices_normalize_to_weight_one() {
-        let intr = standard_intr();
+        let intr = kb_params();
         let extr = CameraExtrinsics::from_rows(
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [0.0, 0.0, 5.0],
@@ -808,7 +796,7 @@ mod tests {
 
     #[test]
     fn edge_gate_unsafe_camera_is_dropped_while_safe_camera_gets_full_weight() {
-        let intr = standard_intr();
+        let intr = kb_params();
         let cam0 = CameraExtrinsics::from_rows(
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [0.0, 0.0, 5.0],
@@ -952,7 +940,7 @@ mod tests {
 
     #[test]
     fn fallback_normalization_gives_weight_to_a_visible_neighbour_only() {
-        let intr = standard_intr();
+        let intr = kb_params();
         let cam0 = CameraExtrinsics::from_rows(
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [0.0, 0.0, 5.0],
@@ -986,7 +974,7 @@ mod tests {
 
     #[test]
     fn vertex_below_the_camera_still_gets_weight() {
-        let intr = standard_intr();
+        let intr = kb_params();
         let extr = CameraExtrinsics::from_rows(
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [0.0, 0.0, 5.0],
@@ -1016,7 +1004,7 @@ mod tests {
 
     #[test]
     fn edge_gate_zeroes_weight_when_all_cameras_are_unsafe() {
-        let intr = standard_intr();
+        let intr = kb_params();
         let cam = CameraExtrinsics::from_rows(
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [0.0, 0.0, 5.0],

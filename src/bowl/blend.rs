@@ -76,23 +76,11 @@ impl BlendWeightsCalculator {
         let blend_half_deg = Self::compute_blend_half_angle(self.num_cameras as i32);
         let nearest_index = self.nearest_camera_index(azimuth_deg);
 
-        if self.try_blend(
-            (nearest_index + self.num_cameras - 1) % self.num_cameras,
-            azimuth_deg,
-            blend_half_deg,
-            nearest_index,
-            &mut weights,
-        ) {
-            return weights;
-        }
-        if self.try_blend(
-            nearest_index,
-            azimuth_deg,
-            blend_half_deg,
-            nearest_index,
-            &mut weights,
-        ) {
-            return weights;
+        let previous_index = (nearest_index + self.num_cameras - 1) % self.num_cameras;
+        for index in [previous_index, nearest_index] {
+            if self.try_blend(index, azimuth_deg, blend_half_deg, nearest_index, &mut weights) {
+                return weights;
+            }
         }
 
         weights[self.cameras_by_azimuth[nearest_index].1] = 1.0;
@@ -232,19 +220,6 @@ mod tests {
 
     fn calculator_default() -> BlendWeightsCalculator {
         BlendWeightsCalculator::new(&make_default_kb_cameras(), [0.0, 0.0])
-    }
-
-    #[test]
-    fn default_pole_matches_explicit_zero_pole() {
-        let cams = make_default_kb_cameras();
-        let calc_default = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
-        let calc_explicit = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
-        let a = calc_default.weights_for([5.0, 0.0, 0.0]);
-        let b = calc_explicit.weights_for([5.0, 0.0, 0.0]);
-        assert_eq!(a.len(), b.len());
-        for i in 0..a.len() {
-            assert!((a[i] - b[i]).abs() < 1e-9, "index {i}");
-        }
     }
 
     #[test]

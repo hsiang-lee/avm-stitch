@@ -79,3 +79,68 @@ was left alone, and the condition that should trigger the work.
   (dev-dependencies cannot be feature-gated), weakening the CPU-only guard.
 - **When to handle**: when `cargo-udeps`/`cargo-machete` joins CI, or when the
   shader validation moves into a build script.
+
+## Recorded, not handled in this version
+
+The three-scout scan turned up these; each is real but out of scope for the
+pre-PR pass. They are listed with a file:line anchor and the impact of leaving
+them.
+
+- **Camera slots are hard-coded in four places** — `src/bowl/vertex.rs:7-10`
+  (`NUM_UV_SLOTS=4`, `NUM_WEIGHT_SLOTS=2`), `src/render/gpu/pipeline.rs:16`
+  (eight `vertex_attr_array!` entries), `src/render/shader.wgsl:36-41` (eight
+  `@location`s) and the eight hand-written sampler calls. Impact: raising
+  `MAX_CAMERAS` needs four coordinated edits, and a miss only shows up as a
+  shader/pipeline mismatch at draw time.
+- **`BowlParams::new` takes nine positional arguments** — `src/bowl/params.rs:51`,
+  with 25 call sites across the crate and tests. Impact: same-typed arguments can
+  be transposed silently.
+- **`RectificationPlan` (10) and `RgbImage` (3) expose public fields** —
+  `src/depth/rectify.rs:57` and `src/depth/rectify.rs:14`. Impact: derived values
+  (grid sizes, buffer lengths) can be rewritten independently, so the invariants
+  are not enforced by the types.
+- **`CameraSide` dispatch is open-coded in five modules** —
+  `src/depth/rectification.rs:151`, `src/depth/rectify.rs:76,525,932,1037`,
+  `src/depth/disparity_depth.rs:61` and `examples/rectify_demo.rs:390,756`.
+  Impact: a new side/branch has to be replicated at every match.
+- **The three `project_points` skeletons are duplicated and `valid` has drifted** —
+  `src/camera/model/kb.rs:88`, `src/camera/model/lut.rs:74`,
+  `src/camera/model/ocam.rs:63`. Impact: ocam zeroes `valid` for `z <= 0` while
+  kb/lut do not, so batch behaviour differs between models for points behind the
+  camera.
+- **Example scene assembly is duplicated, and the demo re-implements library
+  helpers** — the 16-line load/bake block is copied in `examples/avm_viewer.rs`
+  and `examples/avm_offscreen.rs`; `examples/rectify_demo.rs`'s `circular_arc`
+  and grid math mirror `src/depth/rectification.rs`. Impact: example output can
+  drift from the library it is meant to demonstrate.
+- **Three oversized functions** — `examples/rectify_demo.rs` (139 and 175 lines)
+  and `src/depth/rectify.rs:240` `plan_pair` (≈100 lines). Impact: hard to test
+  a branch in isolation.
+- **`tests/dependency_contract.rs` spawns `cargo` once per case** —
+  `tests/dependency_contract.rs:25`. Impact: the suite spends ~6 s per run and
+  serialises on the package-cache lock.
+- **The shader test asserts AST shape, not rendering** —
+  `src/render/gpu/pipeline.rs:142` counts `ImageSample` nodes (eight). Impact: a
+  behaviour-preserving shader refactor can fail the test.
+- **Two very large tests** — `src/depth/rectify.rs:1027`
+  (`ground_disparity_reconstructs_ground_depth`, ≈99 lines) and
+  `src/bowl/model.rs:798`
+  (`edge_gate_unsafe_camera_is_dropped_while_safe_camera_gets_full_weight`,
+  ≈87 lines). Impact: one failure hides which phase broke.
+- **`m1/m2` are recomputed in three places** — `RectificationPlan`,
+  `RectificationLut::build` and `depth_from_disparity` each derive the basis even
+  though the plan already holds it (`src/depth/rectify.rs`). Impact: duplicate
+  geometry work per pair and a chance for the copies to diverge.
+- **`DisparityDepthMap` and `GroundDepthMap` are near-duplicates** —
+  `src/depth/disparity_depth.rs` and `src/depth/ground_depth.rs`: two row-major
+  "depth + valid" images with parallel accessors. Impact: two places to keep the
+  same accessor semantics.
+
+## Deliberate choices
+
+- **`vertices, indices, images` are passed explicitly everywhere.** The original
+  `SceneData` bundle was deleted on request; keeping the three arguments visible
+  makes each entry point state exactly which buffers it needs.
+- **`Scene::num_cameras` is snapshotted from `Scene` into the uniform every
+  frame.** The uniform write stays local to `Gpu::render`, and the scene remains
+  the single source of the camera count instead of threading a second copy.

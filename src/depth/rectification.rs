@@ -184,6 +184,8 @@ pub fn phi_deg(dir_c: Vector3<f64>) -> f64 {
 mod tests {
     use super::*;
 
+    use crate::test_support::vec3;
+
     fn sky_up_needs_mirror(
         basis: &RectificationBasis,
         a: &CameraExtrinsics,
@@ -199,10 +201,6 @@ mod tests {
         };
         row >= half
     }
-
-fn vec3(x: f64, y: f64, z: f64) -> Vector3<f64> {
-    Vector3::new(x, y, z)
-}
 
 fn make_look_at_rotation(position: Vector3<f64>, target: Vector3<f64>) -> Matrix3<f64> {
     let forward = (target - position).normalize();

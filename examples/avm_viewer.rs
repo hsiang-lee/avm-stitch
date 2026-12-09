@@ -38,9 +38,15 @@ const CLEAR: wgpu::Color = wgpu::Color {
     a: BACKGROUND_CLEAR[3],
 };
 
+/// CPU-side copies, dropped as soon as they are uploaded.
+struct InitialScene {
+    vertices: Vec<PackedVertex>,
+    indices: Vec<u32>,
+    images: Vec<image::RgbaImage>,
+}
+
 pub struct WindowApp {
-    /// CPU-side copies, dropped as soon as they are uploaded.
-    pending: Option<(Vec<PackedVertex>, Vec<u32>, Vec<image::RgbaImage>)>,
+    pending: Option<InitialScene>,
     controller: OrbitController,
     window: Option<Arc<Window>>,
     gpu: Option<Gpu>,
@@ -53,7 +59,11 @@ impl WindowApp {
         images: Vec<image::RgbaImage>,
         controller: OrbitController,
     ) -> Self {
-        let pending = Some((model.vertex_buffer(), model.index_buffer(), images));
+        let pending = Some(InitialScene {
+            vertices: model.vertex_buffer(),
+            indices: model.index_buffer(),
+            images,
+        });
         Self {
             pending,
             controller,
@@ -77,7 +87,7 @@ impl WindowApp {
     }
 
     fn open_window(&mut self, event_loop: &ActiveEventLoop) -> Result<(), ViewerError> {
-        let Some((vertices, indices, images)) = self.pending.take() else {
+        let Some(scene) = self.pending.take() else {
             return Err(ViewerError::EventLoop("the scene was already uploaded".into()));
         };
         let window = Arc::new(
@@ -95,7 +105,13 @@ impl WindowApp {
         let size = window.inner_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
-        let gpu = Gpu::for_window(window.clone(), (width, height), &vertices, &indices, &images)?;
+        let gpu = Gpu::for_window(
+            window.clone(),
+            (width, height),
+            &scene.vertices,
+            &scene.indices,
+            &scene.images,
+        )?;
         window.request_redraw();
         self.window = Some(window);
         self.gpu = Some(gpu);
