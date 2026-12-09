@@ -3,6 +3,7 @@
 mod pipeline;
 mod scene;
 
+use crate::bowl::PackedVertex;
 use crate::render::error::RenderError;
 
 use scene::Scene;
@@ -16,12 +17,11 @@ pub use pipeline::SHADER_SOURCE;
 pub(crate) use scene::validate_scene;
 
 pub struct Gpu {
-    adapter: wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
     surface: Option<SurfaceState>,
     format: wgpu::TextureFormat,
-    scene: Option<Scene>,
+    scene: Scene,
 }
 
 struct SurfaceState {
@@ -31,8 +31,8 @@ struct SurfaceState {
 }
 
 /// What one request for a frame produced.
-pub enum FrameRequest {
-    Ready(wgpu::SurfaceTexture),
+enum Acquired {
+    Frame(wgpu::SurfaceTexture),
     // surface lost/outdated: reconfigured, caller should ask again
     Retry,
     // timeout/occluded: no frame, caller should wait
@@ -49,17 +49,22 @@ pub enum FrameDrawn {
 }
 
 impl Gpu {
-    pub fn headless() -> Result<Self, RenderError> {
+    pub fn headless(
+        vertices: &[PackedVertex],
+        indices: &[u32],
+        images: &[image::RgbaImage],
+    ) -> Result<Self, RenderError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let (adapter, device, queue) =
+        let (_adapter, device, queue) =
             Self::from_instance(&instance, None, "avm-offscreen-device")?;
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let scene = Scene::upload(&device, &queue, format, vertices, indices, images)?;
         Ok(Self {
-            adapter,
             device,
             queue,
             surface: None,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            scene: None,
+            format,
+            scene,
         })
     }
 
@@ -70,6 +75,9 @@ impl Gpu {
         target: impl Into<wgpu::SurfaceTarget<'static>>,
         width: u32,
         height: u32,
+        vertices: &[PackedVertex],
+        indices: &[u32],
+        images: &[image::RgbaImage],
     ) -> Result<Self, RenderError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let surface = instance
@@ -77,23 +85,20 @@ impl Gpu {
             .map_err(|error| RenderError::Surface(error.to_string()))?;
         let (adapter, device, queue) =
             Self::from_instance(&instance, Some(&surface), "avm-window-device")?;
-        let mut gpu = Self {
-            adapter,
+        let (config, format) = surface_config(&adapter, &device, &surface, width, height)?;
+        let depth_attachment = create_depth_attachment(&device, config.width, config.height);
+        let scene = Scene::upload(&device, &queue, format, vertices, indices, images)?;
+        Ok(Self {
             device,
             queue,
-            surface: None,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            scene: None,
-        };
-        let (config, format) = gpu.surface_config(&surface, width, height)?;
-        gpu.format = format;
-        let depth_attachment = gpu.create_depth_attachment(config.width, config.height);
-        gpu.surface = Some(SurfaceState {
-            surface,
-            config,
-            depth_attachment,
-        });
-        Ok(gpu)
+            surface: Some(SurfaceState {
+                surface,
+                config,
+                depth_attachment,
+            }),
+            format,
+            scene,
+        })
     }
 
     fn from_instance(
@@ -121,57 +126,24 @@ impl Gpu {
         Ok((adapter, device, queue))
     }
 
-    fn surface_config(
-        &self,
-        surface: &wgpu::Surface<'_>,
-        width: u32,
-        height: u32,
-    ) -> Result<(wgpu::SurfaceConfiguration, wgpu::TextureFormat), RenderError> {
-        let capabilities = surface.get_capabilities(&self.adapter);
-        let format = capabilities
-            .formats
-            .iter()
-            .copied()
-            .find(|format| !format.is_srgb())
-            .or_else(|| capabilities.formats.first().copied())
-            .ok_or(RenderError::SurfaceUnsupported)?;
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format,
-            color_space: wgpu::SurfaceColorSpace::Auto,
-            width: width.max(1),
-            height: height.max(1),
-            present_mode: wgpu::PresentMode::Fifo,
-            desired_maximum_frame_latency: 2,
-            alpha_mode: capabilities
-                .alpha_modes
-                .first()
-                .copied()
-                .unwrap_or(wgpu::CompositeAlphaMode::Auto),
-            view_formats: Vec::new(),
-        };
-        surface.configure(&self.device, &config);
-        Ok((config, format))
-    }
-
     pub fn format(&self) -> wgpu::TextureFormat {
         self.format
     }
 
-    fn acquire(&self) -> Result<FrameRequest, RenderError> {
+    fn acquire(&self) -> Result<Acquired, RenderError> {
         let Some(state) = self.surface.as_ref() else {
-            return Ok(FrameRequest::Idle);
+            return Ok(Acquired::Idle);
         };
         match state.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => Ok(FrameRequest::Ready(frame)),
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => Ok(Acquired::Frame(frame)),
             wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
                 state.surface.configure(&self.device, &state.config);
-                Ok(FrameRequest::Retry)
+                Ok(Acquired::Retry)
             }
             wgpu::CurrentSurfaceTexture::Validation => Err(RenderError::SurfaceValidation),
             wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
-                Ok(FrameRequest::Idle)
+                Ok(Acquired::Idle)
             }
         }
     }
@@ -180,7 +152,7 @@ impl Gpu {
         if self.surface.is_none() {
             return;
         }
-        let depth_attachment = self.create_depth_attachment(width, height);
+        let depth_attachment = create_depth_attachment(&self.device, width, height);
         let Some(state) = self.surface.as_mut() else {
             return;
         };
@@ -207,25 +179,6 @@ impl Gpu {
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         (texture, view)
-    }
-
-    pub fn create_depth_attachment(&self, width: u32, height: u32) -> wgpu::TextureView {
-        self.device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("avm-depth"),
-                size: wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: DEPTH_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            })
-            .create_view(&wgpu::TextureViewDescriptor::default())
     }
 
     /// The window path owns exactly one depth attachment for the surface, kept
@@ -255,9 +208,9 @@ impl Gpu {
         clear: wgpu::Color,
     ) -> Result<FrameDrawn, RenderError> {
         let frame = match self.acquire()? {
-            FrameRequest::Ready(frame) => frame,
-            FrameRequest::Retry => return Ok(FrameDrawn::Retry),
-            FrameRequest::Idle => return Ok(FrameDrawn::Idle),
+            Acquired::Frame(frame) => frame,
+            Acquired::Retry => return Ok(FrameDrawn::Retry),
+            Acquired::Idle => return Ok(FrameDrawn::Idle),
         };
         let color = frame
             .texture
@@ -278,4 +231,61 @@ impl Gpu {
     pub(crate) fn device(&self) -> &wgpu::Device {
         &self.device
     }
+}
+
+fn surface_config(
+    adapter: &wgpu::Adapter,
+    device: &wgpu::Device,
+    surface: &wgpu::Surface<'_>,
+    width: u32,
+    height: u32,
+) -> Result<(wgpu::SurfaceConfiguration, wgpu::TextureFormat), RenderError> {
+    let capabilities = surface.get_capabilities(adapter);
+    let format = capabilities
+        .formats
+        .iter()
+        .copied()
+        .find(|format| !format.is_srgb())
+        .or_else(|| capabilities.formats.first().copied())
+        .ok_or(RenderError::SurfaceUnsupported)?;
+    let config = wgpu::SurfaceConfiguration {
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        format,
+        color_space: wgpu::SurfaceColorSpace::Auto,
+        width: width.max(1),
+        height: height.max(1),
+        present_mode: wgpu::PresentMode::Fifo,
+        desired_maximum_frame_latency: 2,
+        alpha_mode: capabilities
+            .alpha_modes
+            .first()
+            .copied()
+            .unwrap_or(wgpu::CompositeAlphaMode::Auto),
+        view_formats: Vec::new(),
+    };
+    surface.configure(device, &config);
+    Ok((config, format))
+}
+
+pub(crate) fn create_depth_attachment(
+    device: &wgpu::Device,
+    width: u32,
+    height: u32,
+) -> wgpu::TextureView {
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("avm-depth"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        })
+        .create_view(&wgpu::TextureViewDescriptor::default())
 }

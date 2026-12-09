@@ -95,8 +95,7 @@ impl WindowApp {
         let size = window.inner_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
-        let gpu = Gpu::for_window(window.clone(), width, height)?
-            .with_scene(&vertices, &indices, &images)?;
+        let gpu = Gpu::for_window(window.clone(), width, height, &vertices, &indices, &images)?;
         window.request_redraw();
         self.window = Some(window);
         self.gpu = Some(gpu);

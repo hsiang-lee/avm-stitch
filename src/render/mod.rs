@@ -10,7 +10,7 @@ mod offscreen;
 pub use crate::bowl::to_render_basis;
 pub use controller::{OrbitCamera, OrbitController};
 pub use error::RenderError;
-pub use gpu::{FrameDrawn, FrameRequest, Gpu, SHADER_SOURCE};
+pub use gpu::{FrameDrawn, Gpu, SHADER_SOURCE};
 pub use offscreen::{render_all_views, render_all_views_with};
 
 /// Background behind the bowl, RGB(30, 36, 50) with an opaque alpha. The parity

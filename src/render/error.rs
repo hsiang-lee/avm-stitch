@@ -30,8 +30,6 @@ pub enum RenderError {
     Surface(String),
     #[error("the window surface reported a validation error")]
     SurfaceValidation,
-    #[error("Gpu::render: no scene was attached; call Gpu::with_scene first")]
-    SceneNotPrepared,
 }
 
 impl From<ReadbackError> for RenderError {

@@ -1,5 +1,5 @@
 use crate::render::error::RenderError;
-use crate::render::gpu::{validate_scene, Gpu};
+use crate::render::gpu::{create_depth_attachment, validate_scene, Gpu};
 use crate::bowl::PackedVertex;
 
 /// Render every view offscreen with an opaque black background.
@@ -41,12 +41,12 @@ pub fn render_all_views_with(
         return Err(RenderError::InvalidSize { width, height });
     }
 
-    let gpu = Gpu::headless()?.with_scene(vertices, indices, images)?;
+    let gpu = Gpu::headless(vertices, indices, images)?;
     let (color_texture, color_view) = gpu.color_target(width, height);
     let frame = OffscreenFrame {
         gpu: &gpu,
         targets: OffscreenTargets {
-            depth_attachment: gpu.create_depth_attachment(width, height),
+            depth_attachment: create_depth_attachment(gpu.device(), width, height),
             color_texture,
             color_view,
             size: (width, height),

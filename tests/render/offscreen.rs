@@ -391,9 +391,12 @@ fn more_cameras_than_the_packed_layout_is_rejected() {
         .map(|_| image::RgbaImage::from_pixel(64, 48, image::Rgba([40, 20, 200, 255])))
         .collect();
     let _gpu = gpu_lock();
-    // The count check lives in Gpu::with_scene, so reaching it needs a device;
+    // The count check lives in Scene::upload, so reaching it needs a device;
     // skip like the render cases above instead of reporting NoAdapter.
-    if matches!(Gpu::headless(), Err(RenderError::NoAdapter)) {
+    if matches!(
+        Gpu::headless(&vertices, &indices, &[]),
+        Err(RenderError::NoAdapter)
+    ) {
         eprintln!("skipping offscreen check: no wgpu adapter available");
         return;
     }

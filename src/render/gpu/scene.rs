@@ -4,6 +4,7 @@ use wgpu::util::DeviceExt;
 use crate::render::error::RenderError;
 use crate::bowl::{PackedVertex, MAX_CAMERAS};
 
+use super::pipeline::stitch_pipeline;
 use super::{Gpu, CAMERA_FORMAT};
 
 /// Uniform block: view-projection matrix + active camera count. The 12-byte
@@ -38,23 +39,6 @@ pub(crate) struct Scene {
 }
 
 impl Gpu {
-    pub fn with_scene(
-        mut self,
-        vertices: &[PackedVertex],
-        indices: &[u32],
-        images: &[image::RgbaImage],
-    ) -> Result<Self, RenderError> {
-        // The packed layout carries 8 cameras and every active camera needs a layer.
-        if images.len() > MAX_CAMERAS {
-            return Err(RenderError::TooManyCameras {
-                num_cameras: images.len(),
-                max: MAX_CAMERAS,
-            });
-        }
-        self.scene = Some(Scene::upload(&self, vertices, indices, images)?);
-        Ok(self)
-    }
-
     pub(crate) fn render(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -63,7 +47,7 @@ impl Gpu {
         view_proj: &[[f32; 4]; 4],
         clear: wgpu::Color,
     ) -> Result<(), RenderError> {
-        let scene = self.scene.as_ref().ok_or(RenderError::SceneNotPrepared)?;
+        let scene = &self.scene;
         let uniforms = Uniforms {
             view_proj: *view_proj,
             num_cameras: scene.num_cameras,
@@ -101,25 +85,32 @@ impl Gpu {
 }
 
 impl Scene {
-    fn upload(
-        gpu: &Gpu,
+    pub(crate) fn upload(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
         vertices: &[PackedVertex],
         indices: &[u32],
         images: &[image::RgbaImage],
     ) -> Result<Self, RenderError> {
-        validate_scene(vertices, indices)?;
-        let (uniform_layout, camera_layout) = bind_group_layouts(&gpu.device);
-        let pipeline_layout = gpu
-            .device
-            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("avm-pipeline-layout"),
-                bind_group_layouts: &[Some(&uniform_layout), Some(&camera_layout)],
-                immediate_size: 0,
+        // The packed layout carries 8 cameras and every active camera needs a layer.
+        if images.len() > MAX_CAMERAS {
+            return Err(RenderError::TooManyCameras {
+                num_cameras: images.len(),
+                max: MAX_CAMERAS,
             });
-        let pipeline = gpu.stitch_pipeline(&pipeline_layout);
-        let camera_group = camera_bind_group(&gpu.device, &gpu.queue, images, &camera_layout)?;
-        let (uniforms, uniform_group) = uniform_resources(&gpu.device, &uniform_layout);
-        let (vertex_buffer, index_buffer) = scene_buffers(&gpu.device, vertices, indices);
+        }
+        validate_scene(vertices, indices)?;
+        let (uniform_layout, camera_layout) = bind_group_layouts(device);
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("avm-pipeline-layout"),
+            bind_group_layouts: &[Some(&uniform_layout), Some(&camera_layout)],
+            immediate_size: 0,
+        });
+        let pipeline = stitch_pipeline(device, format, &pipeline_layout);
+        let camera_group = camera_bind_group(device, queue, images, &camera_layout)?;
+        let (uniforms, uniform_group) = uniform_resources(device, &uniform_layout);
+        let (vertex_buffer, index_buffer) = scene_buffers(device, vertices, indices);
 
         Ok(Self {
             pipeline,
