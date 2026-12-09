@@ -1,4 +1,4 @@
-use crate::angle_utils::DEG_TO_RAD;
+use super::DEG_TO_RAD;
 use crate::camera::CameraExtrinsics;
 use crate::Vector3;
 

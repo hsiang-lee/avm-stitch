@@ -1,7 +1,18 @@
 //! Sector-based blend weights around the car centre, not distance-based.
 
-use crate::angle_utils::{normalize_angle_deg, RAD_TO_DEG, PI};
 use crate::camera::Camera;
+
+const PI: f64 = std::f64::consts::PI;
+const RAD_TO_DEG: f64 = 180.0 / PI;
+
+/// Normalize an angle in degrees to `[0, 360)`.
+fn normalize_angle_deg(deg: f64) -> f64 {
+    let mut deg = deg % 360.0;
+    if deg < 0.0 {
+        deg += 360.0;
+    }
+    deg
+}
 
 fn shortest_arc_deg(angle_a_deg: f64, angle_b_deg: f64) -> f64 {
     let distance_deg = normalize_angle_deg(angle_a_deg - angle_b_deg).abs();
@@ -175,5 +186,48 @@ impl BlendWeightsCalculator {
             weights[self.cameras_by_azimuth[sector_start_index].1] = weight_far;
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_keeps_in_range_values_unchanged() {
+        assert_eq!(0.0, normalize_angle_deg(0.0));
+        assert_eq!(180.0, normalize_angle_deg(180.0));
+        assert_eq!(357.0, normalize_angle_deg(357.0));
+    }
+
+    #[test]
+    fn normalize_wraps_exact_multiple_of_360_to_zero() {
+        assert_eq!(0.0, normalize_angle_deg(360.0));
+        assert_eq!(0.0, normalize_angle_deg(720.0));
+    }
+
+    #[test]
+    fn normalize_adds_360_to_negative_angles() {
+        assert_eq!(315.0, normalize_angle_deg(-45.0));
+        assert_eq!(180.0, normalize_angle_deg(-180.0));
+    }
+
+    #[test]
+    fn normalize_maps_negative_multiple_of_360_to_zero() {
+        assert_eq!(0.0, normalize_angle_deg(-360.0));
+        assert_eq!(0.0, normalize_angle_deg(-720.0));
+    }
+
+    #[test]
+    fn normalize_wraps_multiple_turns_into_range() {
+        assert_eq!(30.0, normalize_angle_deg(750.0));
+        assert_eq!(305.0, normalize_angle_deg(-415.0));
+        assert_eq!(0.0, normalize_angle_deg(1080.0));
+    }
+
+    #[test]
+    fn normalize_preserves_non_integer_degrees() {
+        assert_eq!(123.456, normalize_angle_deg(123.456));
+        assert_eq!(10.5, normalize_angle_deg(370.5));
     }
 }

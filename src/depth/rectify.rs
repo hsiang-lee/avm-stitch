@@ -5,7 +5,7 @@ use nalgebra::{Matrix3, Vector3};
 
 use std::f64::consts::{PI, TAU};
 
-use crate::angle_utils::DEG_TO_RAD;
+use super::DEG_TO_RAD;
 use crate::camera::Camera;
 
 use super::rectification::{camera_direction, make_rectification_basis, CameraSide};

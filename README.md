@@ -61,7 +61,7 @@ The repository is one Cargo package, `avm-stitch`, with feature flags instead of
 
 | feature | contents | notable dependencies |
 |---|---|---|
-| *(always on)* | `camera`, `bowl`, `depth`, `calibration`, `angle_utils` | `nalgebra`, `serde`, `thiserror` — no GPU, no image, no OS |
+| *(always on)* | `camera`, `bowl`, `depth`, `calibration` | `nalgebra`, `serde`, `thiserror` — no GPU, no image, no OS |
 | `render` | the `render` module (wgpu offscreen path, WGSL shader, vertex packing, texture readback) | `wgpu`, `naga`, `bytemuck`, `pollster`, `image` |
 | `viewer` | `render::window_app` and the `avm_viewer` example | `winit` |
 
@@ -73,7 +73,6 @@ src/camera/              camera models, extrinsics
 src/bowl/                bowl geometry and blend weights
 src/depth/               rectification and ground-plane depth
 src/calibration.rs       calibration JSON
-src/angle_utils.rs       angle helpers
 src/render/              wgpu render path                 #[cfg(feature = "render")]
 src/render/window_app.rs interactive window                #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   interactive viewer                required-features = ["viewer"]
@@ -81,7 +80,7 @@ tests/bowl.rs            bowl tests, one module per file under tests/bowl/
 tests/camera.rs          camera tests, one module per file under tests/camera/
 tests/depth.rs           depth tests, one module per file under tests/depth/
 tests/render.rs          render tests, one module per file under tests/render/
-tests/*.rs               single-module suites (angle_utils, calibration,
+tests/*.rs               single-module suites (calibration,
                          dependency_contract)
 tests/common/            helpers shared by the grouped suites
 tests/fixtures/parity/   reference images for the parity test

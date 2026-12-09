@@ -1,5 +1,8 @@
 //! Spherical rectification and the analytic ground-depth map. Pure geometry over `CameraExtrinsics`; no image access and no OpenCV.
 
+/// Degrees to radians, shared by the spherical helpers.
+pub(crate) const DEG_TO_RAD: f64 = std::f64::consts::PI / 180.0;
+
 mod disparity_depth;
 mod ground_depth;
 mod rectify;

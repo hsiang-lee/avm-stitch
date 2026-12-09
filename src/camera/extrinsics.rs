@@ -3,7 +3,6 @@
 
 use nalgebra::{Matrix3, Vector3};
 
-use crate::angle_utils::{normalize_angle_deg, RAD_TO_DEG};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CameraExtrinsics {
@@ -67,7 +66,12 @@ impl CameraExtrinsics {
     /// Azimuth of the camera forward axis in the world XY plane, `[0, 360)`.
     pub fn azimuth_deg(&self) -> f64 {
         let axis = self.rotate_camera_to_world(Vector3::new(0.0, 0.0, 1.0));
-        normalize_angle_deg(axis[1].atan2(axis[0]) * RAD_TO_DEG)
+        let deg = axis[1].atan2(axis[0]) * 180.0 / std::f64::consts::PI;
+        if deg < 0.0 {
+            deg + 360.0
+        } else {
+            deg
+        }
     }
 
     /// Rotation from `other` camera frame into this camera frame: `R_this^T R_other`.

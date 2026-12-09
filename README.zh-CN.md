@@ -61,7 +61,7 @@ AVM 系统在车辆四周安装 N 路鱼眼相机（FOV 通常 > 180°），相�
 
 | feature | 内容 | 主要依赖 |
 |---|---|---|
-| （始终启用） | `camera`、`bowl`、`depth`、`calibration`、`angle_utils` | `nalgebra`、`serde`、`thiserror` — 无 GPU、无图像库、无 OS 依赖 |
+| （始终启用） | `camera`、`bowl`、`depth`、`calibration` | `nalgebra`、`serde`、`thiserror` — 无 GPU、无图像库、无 OS 依赖 |
 | `render` | `render` 模块（wgpu 离屏路径、WGSL shader、顶点打包、纹理回读） | `wgpu`、`naga`、`bytemuck`、`pollster`、`image` |
 | `viewer` | `render::window_app` 与 `avm_viewer` 示例 | `winit` |
 
@@ -73,7 +73,6 @@ src/camera/              相机模型、外参
 src/bowl/                碗几何与融合权重
 src/depth/               球面校正与地面深度
 src/calibration.rs       标定 JSON
-src/angle_utils.rs       角度工具
 src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
 src/render/window_app.rs 交互窗口                          #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
@@ -81,7 +80,7 @@ tests/bowl.rs            碗测试，tests/bowl/ 下每个文件一个模块
 tests/camera.rs          相机测试，tests/camera/ 下每个文件一个模块
 tests/depth.rs           深度测试，tests/depth/ 下每个文件一个模块
 tests/render.rs          渲染测试，tests/render/ 下每个文件一个模块
-tests/*.rs               单模块测试（angle_utils、calibration、
+tests/*.rs               单模块测试（calibration、
                          dependency_contract）
 tests/common/            分组测试共用的 helper
 tests/fixtures/parity/   对拍参考图

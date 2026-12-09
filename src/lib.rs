@@ -4,7 +4,6 @@
 //! or OS dependency. The `render` feature adds the wgpu offscreen path and the
 //! `viewer` feature adds the interactive window on top of it.
 
-pub mod angle_utils;
 pub mod bowl;
 pub mod calibration;
 pub mod camera;

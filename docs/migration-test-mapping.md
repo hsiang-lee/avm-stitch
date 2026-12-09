@@ -35,14 +35,14 @@ source count above is the one this document uses.
 | `tests/camera_model/test_kb_camera_model.cpp` | 21 | 21 | 0 | 0 | 0 |
 | `tests/camera_model/test_lut_camera_model.cpp` | 10 | 10 | 0 | 0 | 0 |
 | `tests/camera_model/test_ocam_camera_model.cpp` | 7 | 7 | 0 | 0 | 0 |
-| `tests/common/test_angle_utils.cpp` | 8 | 8 | 0 | 0 | 0 |
+| `tests/common/test_angle_utils.cpp` | 8 | 6 | 0 | 2 | 0 |
 | `tests/core/test_stitch_engine.cpp` | 22 | 0 | 0 | 22 | 0 |
 | `tests/depth/test_ground_depth.cpp` | 7 | 7 | 0 | 0 | 0 |
 | `tests/depth/test_spherical_rectification.cpp` | 7 | 7 | 0 | 0 | 0 |
 | `tests/render/test_osg_view_renderer.cpp` | 18 | 15 | 3 | 0 | 0 |
 | `tests/render/test_stitch_scene.cpp` | 15 | 11 | 4 | 0 | 0 |
 | `tests/render/test_egl_headless_context.cpp` | 4 | 0 | 4 | 0 | 0 |
-| **total** | **210** | **175** | **12** | **23** | **0** |
+| **total** | **210** | **173** | **12** | **25** | **0** |
 
 Self-check: `210 == ported + exempt + removed + deferred` and every `ported` counterpart
 name resolves in `cargo test -- --list` (the check is repeated in
@@ -238,14 +238,14 @@ the commit report).
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_angle_utils.cpp` | `NormalizeAngleDeg_KeepsInRangeUnchanged` | `tests/angle_utils.rs::normalize_keeps_in_range_values_unchanged` | ported |
-| `test_angle_utils.cpp` | `NormalizeAngleDeg_WrapsExactMultipleOf360ToZero` | `tests/angle_utils.rs::normalize_wraps_exact_multiple_of_360_to_zero` | ported |
-| `test_angle_utils.cpp` | `NormalizeAngleDeg_NegativeAdds360` | `tests/angle_utils.rs::normalize_adds_360_to_negative_angles` | ported |
-| `test_angle_utils.cpp` | `NormalizeAngleDeg_NegativeExactMultipleOf360ToZero` | `tests/angle_utils.rs::normalize_maps_negative_multiple_of_360_to_zero` | ported |
-| `test_angle_utils.cpp` | `NormalizeAngleDeg_MultiTurnWrapsIntoRange` | `tests/angle_utils.rs::normalize_wraps_multiple_turns_into_range` | ported |
-| `test_angle_utils.cpp` | `NormalizeAngleDeg_NonIntegerDegreesPreserved` | `tests/angle_utils.rs::normalize_preserves_non_integer_degrees` | ported |
-| `test_angle_utils.cpp` | `Constants_HaveExpectedValues` | `tests/angle_utils.rs::constants_have_cpp_values` | ported |
-| `test_angle_utils.cpp` | `Constants_ConvertSymmetric` | `tests/angle_utils.rs::constants_convert_symmetrically` | ported |
+| `test_angle_utils.cpp` | `NormalizeAngleDeg_KeepsInRangeUnchanged` | `src/bowl/blend.rs::normalize_keeps_in_range_values_unchanged` | ported |
+| `test_angle_utils.cpp` | `NormalizeAngleDeg_WrapsExactMultipleOf360ToZero` | `src/bowl/blend.rs::normalize_wraps_exact_multiple_of_360_to_zero` | ported |
+| `test_angle_utils.cpp` | `NormalizeAngleDeg_NegativeAdds360` | `src/bowl/blend.rs::normalize_adds_360_to_negative_angles` | ported |
+| `test_angle_utils.cpp` | `NormalizeAngleDeg_NegativeExactMultipleOf360ToZero` | `src/bowl/blend.rs::normalize_maps_negative_multiple_of_360_to_zero` | ported |
+| `test_angle_utils.cpp` | `NormalizeAngleDeg_MultiTurnWrapsIntoRange` | `src/bowl/blend.rs::normalize_wraps_multiple_turns_into_range` | ported |
+| `test_angle_utils.cpp` | `NormalizeAngleDeg_NonIntegerDegreesPreserved` | `src/bowl/blend.rs::normalize_preserves_non_integer_degrees` | ported |
+| `test_angle_utils.cpp` | `Constants_HaveExpectedValues` | — | removed |
+| `test_angle_utils.cpp` | `Constants_ConvertSymmetric` | — | removed |
 
 ## `tests/core/test_stitch_engine.cpp`
 

@@ -1,6 +1,6 @@
 use nalgebra::{Matrix3, Vector3};
 
-use crate::angle_utils::{DEG_TO_RAD, RAD_TO_DEG};
+use super::DEG_TO_RAD;
 use crate::camera::CameraExtrinsics;
 
 /// Rotation from the two camera frames into the rectified frame, where the
@@ -207,7 +207,7 @@ pub fn rectified_direction(
 }
 
 pub fn phi_deg(dir_c: Vector3<f64>) -> f64 {
-    let mut phi = dir_c[2].atan2(dir_c[1]) * RAD_TO_DEG;
+    let mut phi = dir_c[2].atan2(dir_c[1]) * 180.0 / std::f64::consts::PI;
     if phi <= -180.0 {
         phi += 360.0;
     }

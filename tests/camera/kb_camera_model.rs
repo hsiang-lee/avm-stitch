@@ -1,6 +1,6 @@
 use crate::common;
 
-use avm_stitch::angle_utils::PI;
+use std::f64::consts::PI;
 use avm_stitch::camera::{make_camera_model, Camera, CameraModel, CameraModelParams, ModelError};
 use common::{
     arr, assert_batch_matches_single, identity_extrinsics, kb_intrinsics, kb_intrinsics_with_focal,
