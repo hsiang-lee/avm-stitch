@@ -62,18 +62,18 @@ pub fn render_all_views_with(
 struct OffscreenTargets {
     color_texture: wgpu::Texture,
     color_view: wgpu::TextureView,
-    depth_view: wgpu::TextureView,
+    depth_attachment: wgpu::TextureView,
     size: (u32, u32),
 }
 
 impl OffscreenTargets {
     fn new(gpu: &Gpu, width: u32, height: u32) -> Self {
         let (color_texture, color_view) = gpu.color_target(width, height);
-        let depth_view = gpu.depth_view(width, height);
+        let depth_attachment = gpu.create_depth_attachment(width, height);
         Self {
             color_texture,
             color_view,
-            depth_view,
+            depth_attachment,
             size: (width, height),
         }
     }
@@ -96,7 +96,7 @@ impl OffscreenFrame<'_> {
             &mut encoder,
             RenderTarget {
                 color: &self.targets.color_view,
-                depth: &self.targets.depth_view,
+                depth: &self.targets.depth_attachment,
             },
             view,
             self.clear,

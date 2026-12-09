@@ -130,18 +130,16 @@ fn set_button(buttons: &mut DragButtons, button: MouseButton, pressed: bool) {
 struct RenderState {
     window: Arc<Window>,
     gpu: Gpu,
-    depth: wgpu::TextureView,
 }
 
 impl RenderState {
-    /// Applies a new surface size: one place that knows the configuration and
-    /// the depth target must both follow it.
+    /// Applies a new surface size: `resize_surface` owns the configuration and
+    /// the depth target, so both follow it in one place.
     fn resize(&mut self, size: PhysicalSize<u32>) {
         if size.width == 0 || size.height == 0 {
             return;
         }
         self.gpu.resize_surface(size.width, size.height);
-        self.depth = self.gpu.depth_view(size.width, size.height);
         self.window.request_redraw();
     }
 }
@@ -245,8 +243,7 @@ impl WindowApp {
         let height = size.height.max(1);
         let gpu = Gpu::for_window(window.clone(), width, height, self.screenshot.is_some())?
             .with_scene(&vertices, &indices, &images)?;
-        let depth = gpu.depth_view(width, height);
-        Ok(RenderState { window, gpu, depth })
+        Ok(RenderState { window, gpu })
     }
 
     fn render_frame(
@@ -274,7 +271,7 @@ impl WindowApp {
             &mut encoder,
             RenderTarget {
                 color: &view,
-                depth: &state.depth,
+                depth: state.gpu.depth_attachment(),
             },
             &self.controller.view_spec(aspect),
             CLEAR,

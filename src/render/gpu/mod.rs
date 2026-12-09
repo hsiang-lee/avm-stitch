@@ -28,6 +28,7 @@ pub struct Gpu {
 struct SurfaceState {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    depth_attachment: wgpu::TextureView,
 }
 
 /// What one request for a frame produced.
@@ -79,7 +80,12 @@ impl Gpu {
         };
         let (config, format) = gpu.surface_config(&surface, width, height, want_copy)?;
         gpu.format = format;
-        gpu.surface = Some(SurfaceState { surface, config });
+        let depth_attachment = gpu.create_depth_attachment(config.width, config.height);
+        gpu.surface = Some(SurfaceState {
+            surface,
+            config,
+            depth_attachment,
+        });
         Ok(gpu)
     }
 
@@ -172,12 +178,17 @@ impl Gpu {
     }
 
     pub fn resize_surface(&mut self, width: u32, height: u32) {
+        if self.surface.is_none() {
+            return;
+        }
+        let depth_attachment = self.create_depth_attachment(width, height);
         let Some(state) = self.surface.as_mut() else {
             return;
         };
         state.config.width = width;
         state.config.height = height;
         state.surface.configure(&self.device, &state.config);
+        state.depth_attachment = depth_attachment;
     }
 
     pub fn color_target(&self, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
@@ -199,7 +210,7 @@ impl Gpu {
         (texture, view)
     }
 
-    pub fn depth_view(&self, width: u32, height: u32) -> wgpu::TextureView {
+    pub fn create_depth_attachment(&self, width: u32, height: u32) -> wgpu::TextureView {
         self.device
             .create_texture(&wgpu::TextureDescriptor {
                 label: Some("avm-depth"),
@@ -216,6 +227,16 @@ impl Gpu {
                 view_formats: &[],
             })
             .create_view(&wgpu::TextureViewDescriptor::default())
+    }
+
+    /// The window path owns exactly one depth attachment for the surface, kept
+    /// in step with the surface configuration by [`Self::resize_surface`].
+    pub fn depth_attachment(&self) -> &wgpu::TextureView {
+        &self
+            .surface
+            .as_ref()
+            .expect("the window render path runs on a surface-backed Gpu")
+            .depth_attachment
     }
 
     pub fn encoder(&self, label: &str) -> wgpu::CommandEncoder {
