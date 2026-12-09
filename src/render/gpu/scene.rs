@@ -19,22 +19,11 @@ struct Uniforms {
     _pad: [u32; 3],
 }
 
-/// Validates the scene properties both render paths depend on; the offscreen
+/// Validates the scene geometry both render paths depend on; the offscreen
 /// path additionally rejects a zero-sized target.
-pub fn validate_scene(
-    vertices: &[PackedVertex],
-    indices: &[u32],
-    num_cameras: usize,
-) -> Result<(), RenderError> {
+pub fn validate_scene(vertices: &[PackedVertex], indices: &[u32]) -> Result<(), RenderError> {
     if vertices.is_empty() || indices.is_empty() {
         return Err(RenderError::EmptyScene);
-    }
-    // The packed layout carries 8 cameras and every active camera needs a layer.
-    if num_cameras > MAX_CAMERAS {
-        return Err(RenderError::TooManyCameras {
-            num_cameras,
-            max: MAX_CAMERAS,
-        });
     }
     Ok(())
 }
@@ -55,16 +44,16 @@ impl Gpu {
         mut self,
         vertices: &[PackedVertex],
         indices: &[u32],
-        num_cameras: usize,
         images: &[image::RgbaImage],
     ) -> Result<Self, RenderError> {
-        self.scene = Some(Scene::upload(
-            &self,
-            vertices,
-            indices,
-            num_cameras,
-            images,
-        )?);
+        // The packed layout carries 8 cameras and every active camera needs a layer.
+        if images.len() > MAX_CAMERAS {
+            return Err(RenderError::TooManyCameras {
+                num_cameras: images.len(),
+                max: MAX_CAMERAS,
+            });
+        }
+        self.scene = Some(Scene::upload(&self, vertices, indices, images)?);
         Ok(self)
     }
 
@@ -111,16 +100,9 @@ impl Scene {
         gpu: &Gpu,
         vertices: &[PackedVertex],
         indices: &[u32],
-        num_cameras: usize,
         images: &[image::RgbaImage],
     ) -> Result<Self, RenderError> {
-        validate_scene(vertices, indices, num_cameras)?;
-        if images.len() != num_cameras {
-            return Err(RenderError::CameraImageCountMismatch {
-                num_cameras,
-                images: images.len(),
-            });
-        }
+        validate_scene(vertices, indices)?;
         let (uniform_layout, camera_layout) = bind_group_layouts(&gpu.device);
         let pipeline_layout = pipeline_layout_for(&gpu.device, &uniform_layout, &camera_layout);
         let pipeline = gpu.stitch_pipeline(&pipeline_layout);
@@ -136,7 +118,7 @@ impl Scene {
             vertices: vertex_buffer,
             indices: index_buffer,
             index_count: indices.len() as u32,
-            num_cameras: num_cameras as u32,
+            num_cameras: images.len() as u32,
         })
     }
 

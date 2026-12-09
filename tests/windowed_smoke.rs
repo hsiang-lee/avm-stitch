@@ -90,13 +90,11 @@ fn reference_frame(data_dir: &Path, size: RenderSize) -> Vec<u8> {
         .expect("camera images must load");
     let vertices = PackedVertex::vertex_buffer(&model);
     let indices = PackedVertex::index_buffer(&model);
-    let num_cameras = model.baked_num_cameras();
     let controller = OrbitController::from_home(&bowl);
     let view = controller.view_spec(size.width as f32 / size.height as f32);
     render_all_views_with(
         &vertices,
         &indices,
-        num_cameras,
         &images,
         &[view],
         RenderSize::new(size.width, size.height),

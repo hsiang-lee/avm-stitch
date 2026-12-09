@@ -79,9 +79,8 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Result<Vec<_>, _>>()?;
     let vertices = PackedVertex::vertex_buffer(&model);
     let indices = PackedVertex::index_buffer(&model);
-    let num_cameras = model.baked_num_cameras();
     let controller = OrbitController::from_home(&bowl);
     println!("Controls:  LMB=rotate  RMB=zoom  MMB=pan");
-    WindowApp::new(vertices, indices, num_cameras, images, controller, args.options)?.run()?;
+    WindowApp::new(vertices, indices, images, controller, args.options)?.run()?;
     Ok(())
 }

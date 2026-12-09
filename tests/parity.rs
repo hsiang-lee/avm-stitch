@@ -49,7 +49,6 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
         .collect();
     let vertices = PackedVertex::vertex_buffer(&model);
     let indices = PackedVertex::index_buffer(&model);
-    let num_cameras = model.baked_num_cameras();
 
     let poses = bowl.default_view_poses();
     let max_eye = poses
@@ -84,7 +83,6 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
     let frames = render_all_views_with(
         &vertices,
         &indices,
-        num_cameras,
         &images,
         &views,
         RenderSize::new(WIDTH, HEIGHT),

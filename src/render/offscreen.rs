@@ -12,7 +12,6 @@ use crate::render::view::ViewSpec;
 pub fn render_all_views(
     vertices: &[PackedVertex],
     indices: &[u32],
-    num_cameras: usize,
     images: &[image::RgbaImage],
     views: &[ViewSpec],
     size: RenderSize,
@@ -20,7 +19,6 @@ pub fn render_all_views(
     render_all_views_with(
         vertices,
         indices,
-        num_cameras,
         images,
         views,
         size,
@@ -33,13 +31,12 @@ pub fn render_all_views(
 pub fn render_all_views_with(
     vertices: &[PackedVertex],
     indices: &[u32],
-    num_cameras: usize,
     images: &[image::RgbaImage],
     views: &[ViewSpec],
     size: RenderSize,
     clear_color: [f64; 4],
 ) -> Result<Vec<Vec<u8>>, RenderError> {
-    validate_scene(vertices, indices, num_cameras)?;
+    validate_scene(vertices, indices)?;
     if size.width == 0 || size.height == 0 {
         return Err(RenderError::InvalidSize {
             width: size.width,
@@ -47,7 +44,7 @@ pub fn render_all_views_with(
         });
     }
 
-    let gpu = Gpu::headless()?.with_scene(vertices, indices, num_cameras, images)?;
+    let gpu = Gpu::headless()?.with_scene(vertices, indices, images)?;
     let frame = OffscreenFrame {
         gpu: &gpu,
         targets: OffscreenTargets::new(&gpu, size),

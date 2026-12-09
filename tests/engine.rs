@@ -155,9 +155,9 @@ fn make_look_at_camera(az_deg: f64, r: f64, h: f64, target_z: f64) -> CameraExtr
     )
 }
 
-fn make_look_at_cameras(num_cameras: usize) -> Vec<CameraExtrinsics> {
-    (0..num_cameras)
-        .map(|i| make_look_at_camera(i as f64 * 360.0 / num_cameras as f64, 4.0, 2.0, 0.0))
+fn make_look_at_cameras(count: usize) -> Vec<CameraExtrinsics> {
+    (0..count)
+        .map(|i| make_look_at_camera(i as f64 * 360.0 / count as f64, 4.0, 2.0, 0.0))
         .collect()
 }
 
@@ -196,14 +196,14 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-fn colour_frames(num_cameras: usize) -> Vec<RgbaImage> {
+fn colour_frames(count: usize) -> Vec<RgbaImage> {
     const COLOURS: [[u8; 3]; 4] = [
         [255, 0, 0],
         [0, 255, 0],
         [0, 0, 255],
         [255, 255, 0],
     ];
-    (0..num_cameras)
+    (0..count)
         .map(|i| {
             let colour = COLOURS[i % 4];
             RgbaImage::from_pixel(640, 480, Rgba([colour[0], colour[1], colour[2], 255]))

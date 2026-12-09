@@ -51,7 +51,7 @@ struct NamedView {
 struct Configured {
     vertices: Vec<PackedVertex>,
     indices: Vec<u32>,
-    num_cameras: usize,
+    camera_count: usize,
     views: Vec<NamedView>,
     output: (u32, u32),
 }
@@ -141,13 +141,13 @@ impl StitchEngine {
         let model = BowlModel::new(bowl, &cameras);
         let vertices = PackedVertex::vertex_buffer(&model);
         let indices = PackedVertex::index_buffer(&model);
-        let num_cameras = model.baked_num_cameras();
+        let camera_count = model.baked_num_cameras();
         let views = build_views(bowl, width, height);
 
         self.configured = Some(Configured {
             vertices,
             indices,
-            num_cameras,
+            camera_count,
             views,
             output: (width, height),
         });
@@ -159,9 +159,9 @@ impl StitchEngine {
         images: &[RgbaImage],
     ) -> Result<Vec<(String, RgbaImage)>, EngineError> {
         let configured = self.configured.as_ref().ok_or(EngineError::NotConfigured)?;
-        if images.len() != configured.num_cameras {
+        if images.len() != configured.camera_count {
             return Err(EngineError::ImageCount {
-                expected: configured.num_cameras,
+                expected: configured.camera_count,
                 got: images.len(),
             });
         }
@@ -171,7 +171,6 @@ impl StitchEngine {
         let frames = render_all_views_with(
             &configured.vertices,
             &configured.indices,
-            configured.num_cameras,
             images,
             &specs,
             RenderSize::new(width, height),
@@ -197,6 +196,6 @@ impl StitchEngine {
     pub fn num_cameras(&self) -> usize {
         self.configured
             .as_ref()
-            .map_or(0, |configured| configured.num_cameras)
+            .map_or(0, |configured| configured.camera_count)
     }
 }
