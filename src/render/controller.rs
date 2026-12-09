@@ -50,7 +50,7 @@ impl DragButtons {
 
 /// Which mouse button a press/release refers to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum DragButton {
+pub enum DragButton {
     Left,
     Right,
     Middle,
@@ -213,11 +213,11 @@ impl OrbitController {
         }
     }
 
-    pub(crate) fn press(&mut self, button: DragButton, pressed: bool) {
+    pub fn press(&mut self, button: DragButton, pressed: bool) {
         self.pointer.press(button, pressed);
     }
 
-    pub(crate) fn cursor_moved(&mut self, position: (f64, f64), viewport_height: u32) {
+    pub fn cursor_moved(&mut self, position: (f64, f64), viewport_height: u32) {
         let Some(delta) = self.pointer.cursor_moved(position) else {
             return;
         };
@@ -231,11 +231,11 @@ impl OrbitController {
         }
     }
 
-    pub(crate) fn zoom(&mut self, dy: f64) {
+    pub fn zoom(&mut self, dy: f64) {
         self.camera.zoom(dy);
     }
 
-    pub(crate) fn view_projection(&self, aspect: f32) -> [[f32; 4]; 4] {
+    pub fn view_projection(&self, aspect: f32) -> [[f32; 4]; 4] {
         self.camera.view_projection(aspect)
     }
 }

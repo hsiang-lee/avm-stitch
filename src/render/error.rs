@@ -39,16 +39,3 @@ impl From<ReadbackError> for RenderError {
         Self::Readback(error.to_string())
     }
 }
-
-#[cfg(feature = "viewer")]
-#[derive(Debug, Error)]
-pub enum ViewerError {
-    #[error("no display available for the interactive window: {0}")]
-    NoDisplay(String),
-    #[error("the window system event loop failed: {0}")]
-    EventLoop(String),
-    #[error("failed to create the window: {0}")]
-    Window(String),
-    #[error(transparent)]
-    Render(#[from] RenderError),
-}

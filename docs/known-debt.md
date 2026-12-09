@@ -53,7 +53,7 @@ was left alone, and the condition that should trigger the work.
 ## Long render functions
 
 - **Where**: `src/render/offscreen.rs:59-` (setup, target creation and
-  the per-view loop in one function) and `src/render/window_app.rs`
+  the per-view loop in one function) and `examples/avm_viewer.rs`
   (`handle_redraw`: size → view → draw).
 - **Why deferred**: both are linear, single-purpose sequences around GPU calls
   that are hard to unit test; splitting them would mostly move lines.

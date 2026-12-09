@@ -7,7 +7,7 @@ Rust package that stitches N fisheye cameras into a 3D AVM (Around View Monitor 
 - **Pure algorithm core** — the `camera`, `bowl`, `depth` and `config` modules hold the geometry and camera math with no GPU, no image and no OS dependency, and compile without any feature flag.
 - **Headless rendering** — the `render` feature draws four views offscreen with wgpu, so it runs in containers and CI on any Vulkan/Metal/DX12 adapter (software rasterisers included).
 - **N cameras** — up to 8 by architecture; configuration accepts N ∈ [1, 8]. Typical installs use 4 (front/rear/left/right) or 8 cameras.
-- **Optional window** — the `viewer` feature opens the same scene interactively; close the window to exit.
+- **Optional window** — the `avm_viewer` example opens the same scene interactively with winit; close the window to exit.
 
 ## Contents
 
@@ -63,9 +63,10 @@ The repository is one Cargo package, `avm-stitch`, with feature flags instead of
 |---|---|---|
 | *(always on)* | `camera`, `bowl`, `depth`, `config` | `nalgebra`, `serde`, `thiserror` — no GPU, no image, no OS |
 | `render` | the `render` module (wgpu offscreen path, WGSL shader, vertex packing, texture readback) | `wgpu`, `naga`, `bytemuck`, `pollster`, `image` |
-| `viewer` | `render::window_app` and the `avm_viewer` example | `winit` |
 
-`default = ["render", "viewer"]`.
+The interactive window is not a feature: the `avm_viewer` example depends on `winit` as a dev-dependency, so the library itself stays headless.
+
+`default = ["render"]`.
 
 ```
 src/lib.rs               module root
@@ -75,14 +76,13 @@ src/depth/               rectification and ground-plane depth
 src/config.rs            calibration JSON loader
 src/test_support.rs     helpers for the in-crate tests   #[cfg(test)]
 src/render/              wgpu render path                 #[cfg(feature = "render")]
-src/render/window_app.rs interactive window                #[cfg(feature = "viewer")]
-examples/avm_viewer.rs   interactive viewer                required-features = ["viewer"]
+examples/avm_viewer.rs   interactive window (winit)        required-features = ["render"]
 tests/render.rs          render tests, one module per file under tests/render/
 tests/*.rs               single-module suite (dependency_contract)
 tests/fixtures/parity/   reference images for the parity test
 ```
 
-The dependency direction is enforced by tests: `cargo tree --no-default-features` never resolves `wgpu`, `winit` or `naga`, and the CPU-only build never reads a file under `src/render`.
+The dependency direction is enforced by tests: the library's normal edges never resolve `wgpu` or `naga` without the `render` feature, `winit` is a dev-dependency of the example only, and the CPU-only build never reads a file under `src/render`.
 
 ## 3. Bowl model
 

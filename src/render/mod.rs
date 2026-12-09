@@ -6,18 +6,12 @@ pub mod controller;
 mod error;
 mod gpu;
 mod offscreen;
-#[cfg(feature = "viewer")]
-pub mod window_app;
 
 pub use crate::bowl::to_render_basis;
 pub use controller::{OrbitCamera, OrbitController};
 pub use error::RenderError;
-#[cfg(feature = "viewer")]
-pub use error::ViewerError;
-pub use gpu::{FrameRequest, Gpu, SHADER_SOURCE};
+pub use gpu::{FrameDrawn, FrameRequest, Gpu, SHADER_SOURCE};
 pub use offscreen::{render_all_views, render_all_views_with};
-#[cfg(feature = "viewer")]
-pub use window_app::{WindowApp, WINDOW_HEIGHT, WINDOW_WIDTH};
 
 /// Background behind the bowl, RGB(30, 36, 50) with an opaque alpha. The parity
 /// fixtures were captured with exactly this value.

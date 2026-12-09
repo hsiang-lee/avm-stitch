@@ -7,7 +7,7 @@
 - **纯算法核心** — `camera`、`bowl`、`depth`、`config` 模块承载几何与相机数学，零 GPU、零图像库、零 OS 依赖，且不依赖任何 feature。
 - **离屏渲染** — `render` feature 用 wgpu 离屏绘制四个视角，可在容器与 CI 中跑在任何 Vulkan/Metal/DX12 适配器上（含软件光栅化器）。
 - **N 路相机** — 架构上限 8 路；配置接受 N ∈ [1, 8]。常见部署为 4 路（前/后/左/右）或 8 路。
-- **可选窗口** — `viewer` feature 以交互方式打开同一场景；关闭窗口即退出。
+- **可选窗口** — `avm_viewer` 示例用 winit 以交互方式打开同一场景；关闭窗口即退出。
 
 ## 目录
 
@@ -63,9 +63,10 @@ AVM 系统在车辆四周安装 N 路鱼眼相机（FOV 通常 > 180°），相�
 |---|---|---|
 | （始终启用） | `camera`、`bowl`、`depth`、`config` | `nalgebra`、`serde`、`thiserror` — 无 GPU、无图像库、无 OS 依赖 |
 | `render` | `render` 模块（wgpu 离屏路径、WGSL shader、顶点打包、纹理回读） | `wgpu`、`naga`、`bytemuck`、`pollster`、`image` |
-| `viewer` | `render::window_app` 与 `avm_viewer` 示例 | `winit` |
 
-`default = ["render", "viewer"]`。
+交互窗口不是 feature：`avm_viewer` 示例把 `winit` 作为 dev-dependency，库本身保持 headless。
+
+`default = ["render"]`。
 
 ```
 src/lib.rs               模块根
@@ -75,14 +76,13 @@ src/depth/               球面校正与地面深度
 src/config.rs            标定 JSON 加载
 src/test_support.rs     内联测试共用的 helper          #[cfg(test)]
 src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
-src/render/window_app.rs 交互窗口                          #[cfg(feature = "viewer")]
-examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
+examples/avm_viewer.rs   交互窗口（winit）                 required-features = ["render"]
 tests/render.rs          渲染测试，tests/render/ 下每个文件一个模块
 tests/*.rs               单模块测试（dependency_contract）
 tests/fixtures/parity/   对拍参考图
 ```
 
-依赖方向由测试强制：`cargo tree --no-default-features` 的解析闭包不得出现 `wgpu`、`winit`、`naga`，且 CPU-only 构建不会读取 `src/render` 下的任何文件。
+依赖方向由测试强制：库的 normal 依赖在不含 `render` feature 时不得出现 `wgpu`、`naga`，`winit` 仅是示例的 dev-dependency，且 CPU-only 构建不会读取 `src/render` 下的任何文件。
 
 ## 3. 碗模型
 
