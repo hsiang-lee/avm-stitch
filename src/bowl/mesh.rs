@@ -26,7 +26,8 @@ impl Mesh {
         &self.vertices[i]
     }
 
-    pub fn normal_count(&self) -> usize {
+    #[cfg(test)]
+    pub(crate) fn normal_count(&self) -> usize {
         self.normals.len()
     }
 

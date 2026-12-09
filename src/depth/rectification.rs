@@ -8,6 +8,7 @@ use crate::camera::CameraExtrinsics;
 /// right-handed and orthonormal because they are built from a normalised basis.
 #[derive(Clone, Copy, Debug)]
 pub struct RectificationBasis {
+    #[cfg(test)]
     e1: Vector3<f64>,
     m1: Matrix3<f64>,
     m2: Matrix3<f64>,
@@ -15,7 +16,8 @@ pub struct RectificationBasis {
 }
 
 impl RectificationBasis {
-    pub fn e1(&self) -> Vector3<f64> {
+    #[cfg(test)]
+    pub(crate) fn e1(&self) -> Vector3<f64> {
         self.e1
     }
 
@@ -80,6 +82,7 @@ pub fn make_rectification_basis(
     let m2 = m1 * rotation.transpose();
 
     RectificationBasis {
+        #[cfg(test)]
         e1,
         m1,
         m2,
@@ -143,7 +146,8 @@ impl SphericalGrid {
     }
 }
 
-pub fn sky_up_needs_mirror(
+#[cfg(test)]
+pub(crate) fn sky_up_needs_mirror(
     basis: &RectificationBasis,
     a: &CameraExtrinsics,
     height: usize,

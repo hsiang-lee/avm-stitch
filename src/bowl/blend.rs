@@ -58,7 +58,8 @@ impl BlendWeightsCalculator {
         }
     }
 
-    pub fn with_default_pole(cameras: &[Camera]) -> Self {
+    #[cfg(test)]
+    pub(crate) fn with_default_pole(cameras: &[Camera]) -> Self {
         Self::new(cameras, [0.0, 0.0])
     }
 

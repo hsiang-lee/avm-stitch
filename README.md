@@ -77,10 +77,8 @@ src/test_support.rs     helpers for the in-crate tests   #[cfg(test)]
 src/render/              wgpu render path                 #[cfg(feature = "render")]
 src/render/window_app.rs interactive window                #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   interactive viewer                required-features = ["viewer"]
-tests/depth.rs           depth tests, one module per file under tests/depth/
 tests/render.rs          render tests, one module per file under tests/render/
-tests/*.rs               single-module suites (config,
-                         dependency_contract)
+tests/*.rs               single-module suite (dependency_contract)
 tests/fixtures/parity/   reference images for the parity test
 ```
 
@@ -124,7 +122,7 @@ Height profile and footprint:
 The same formula covers cars and ships: the bundled sample data contains a 5.27 m car (`data_4`) and a 211.58 m ship (`data_8`).
 
 `avm_stitch::bowl::BowlModel::new(params, cameras)` builds the mesh and bakes it in the constructor. There is no half-initialized state.
-The mesh is read through `model.mesh()` (`model.mesh().vertex_count()`, `model.mesh().vertex(i)`, `model.mesh().normal(i)`, `model.mesh().triangle_count()`, `model.mesh().triangle(i)`), and the per-vertex bake on the model itself (`model.baked_vertex(i)`, `model.baked_num_cameras()`, `model.has_visible_vertices()`), so the internal layout stays a private implementation detail.
+The mesh and the per-vertex bake stay crate-internal; the packed buffers (`model.vertex_buffer()` / `model.index_buffer()`) are the read path the renderer consumes.
 
 ## 4. Bake
 

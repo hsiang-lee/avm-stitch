@@ -45,7 +45,8 @@ impl Camera {
         &self.extrinsics
     }
 
-    pub fn model(&self) -> &dyn CameraModel {
+    #[cfg(test)]
+    pub(crate) fn model(&self) -> &dyn CameraModel {
         &*self.model
     }
 

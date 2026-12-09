@@ -91,6 +91,7 @@ impl BowlModel {
         &self.mesh
     }
 
+    #[cfg(test)]
     pub(crate) fn baked_num_cameras(&self) -> usize {
         self.baked_vertices
             .first()
@@ -125,7 +126,8 @@ impl BowlModel {
         indices
     }
 
-    pub fn has_visible_vertices(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn has_visible_vertices(&self) -> bool {
         let num_cameras = self.baked_num_cameras();
         self.baked_vertices.iter().any(|baked_vertex| {
             let weight_sum: f64 = baked_vertex.weight[..num_cameras]

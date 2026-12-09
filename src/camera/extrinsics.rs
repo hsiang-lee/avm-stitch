@@ -47,7 +47,8 @@ impl CameraExtrinsics {
     }
 
     /// Camera frame point to world (VCS): `R P + t`.
-    pub fn to_world(&self, p_cam: Vector3<f64>) -> Vector3<f64> {
+    #[cfg(test)]
+    pub(crate) fn to_world(self, p_cam: Vector3<f64>) -> Vector3<f64> {
         self.rotation * p_cam + self.translation
     }
 

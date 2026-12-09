@@ -76,7 +76,8 @@ impl BowlParams {
         )
     }
 
-    pub fn grid_step(&self) -> f64 {
+    #[cfg(test)]
+    pub(crate) fn grid_step(&self) -> f64 {
         self.grid_step
     }
 
@@ -84,19 +85,23 @@ impl BowlParams {
         self.outer_radius
     }
 
-    pub fn flat_platform_radius(&self) -> f64 {
+    #[cfg(test)]
+    pub(crate) fn flat_platform_radius(&self) -> f64 {
         self.flat_platform_radius
     }
 
-    pub fn slope_coefficient(&self) -> f64 {
+    #[cfg(test)]
+    pub(crate) fn slope_coefficient(&self) -> f64 {
         self.slope_coefficient
     }
 
-    pub fn height_exponent(&self) -> f64 {
+    #[cfg(test)]
+    pub(crate) fn height_exponent(&self) -> f64 {
         self.height_exponent
     }
 
-    pub fn max_height(&self) -> f64 {
+    #[cfg(test)]
+    pub(crate) fn max_height(&self) -> f64 {
         self.max_height
     }
 
@@ -251,7 +256,8 @@ impl BowlParams {
         }
     }
 
-    pub fn home_view_distance(&self) -> f64 {
+    #[cfg(test)]
+    pub(crate) fn home_view_distance(&self) -> f64 {
         12.0 * self.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS
     }
 }

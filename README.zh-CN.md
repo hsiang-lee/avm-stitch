@@ -77,10 +77,8 @@ src/test_support.rs     内联测试共用的 helper          #[cfg(test)]
 src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
 src/render/window_app.rs 交互窗口                          #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
-tests/depth.rs           深度测试，tests/depth/ 下每个文件一个模块
 tests/render.rs          渲染测试，tests/render/ 下每个文件一个模块
-tests/*.rs               单模块测试（config、
-                         dependency_contract）
+tests/*.rs               单模块测试（dependency_contract）
 tests/fixtures/parity/   对拍参考图
 ```
 
@@ -124,7 +122,7 @@ tests/fixtures/parity/   对拍参考图
 同一公式覆盖轿车与轮船：仓库自带 5.27 m 轿车（`data_4`）与 211.58 m 轮船（`data_8`）样例。
 
 `avm_stitch::bowl::BowlModel::new(params, cameras)` 在构造函数里建网格并完成烘焙，不存在半初始化状态。
-网格通过 `model.mesh()` 读取（`model.mesh().vertex_count()`、`model.mesh().vertex(i)`、`model.mesh().normal(i)`、`model.mesh().triangle_count()`、`model.mesh().triangle(i)`），逐顶点的烘焙结果在模型本身上读取（`model.baked_vertex(i)`、`model.baked_num_cameras()`、`model.has_visible_vertices()`），内部布局保持私有。
+网格与逐顶点烘焙结果保持 crate 内部；对外读取路径是打包后的缓冲区（`model.vertex_buffer()` / `model.index_buffer()`），也正是渲染器消费的形式。
 
 ## 4. 烘焙
 
