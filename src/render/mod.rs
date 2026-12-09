@@ -18,7 +18,7 @@ pub use gpu::{FrameRequest, Gpu, SHADER_SOURCE};
 pub use image_source::{load_camera_image, ImageError};
 pub use offscreen::{render_all_views, render_all_views_with};
 pub use readback::{ReadbackError, TextureReadback};
-pub use target::{RenderSize, RenderTarget};
+pub use target::RenderTarget;
 pub use vertex::{
     PackedVertex, VertexAttributes, NUM_UV_SLOTS, NUM_WEIGHT_SLOTS, PACKED_VERTEX_SIZE,
 };

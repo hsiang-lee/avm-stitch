@@ -4,8 +4,7 @@
 use crate::bowl::{BowlModel, BowlParams};
 use crate::camera::Camera;
 use crate::render::{
-    render_all_views_with, to_render_basis, PackedVertex, RenderError, RenderSize, ViewSpec,
-    BACKGROUND_CLEAR,
+    render_all_views_with, to_render_basis, PackedVertex, RenderError, ViewSpec, BACKGROUND_CLEAR,
 };
 use image::RgbaImage;
 use thiserror::Error;
@@ -173,7 +172,8 @@ impl StitchEngine {
             &configured.indices,
             images,
             &specs,
-            RenderSize::new(width, height),
+            width,
+            height,
             BACKGROUND_CLEAR,
         )?;
 

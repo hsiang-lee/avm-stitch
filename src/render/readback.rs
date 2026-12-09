@@ -2,8 +2,6 @@
 
 use thiserror::Error;
 
-use crate::render::target::RenderSize;
-
 /// Failure while copying a texture back to CPU memory.
 #[derive(Debug, Error)]
 #[error("{0}")]
@@ -21,18 +19,18 @@ pub struct TextureReadback {
     device: wgpu::Device,
     buffer: wgpu::Buffer,
     padded_bytes_per_row: u32,
-    size: RenderSize,
+    size: (u32, u32),
 }
 
 impl TextureReadback {
-    pub(crate) fn new(device: wgpu::Device, size: RenderSize) -> Self {
-        let unpadded = size.width * 4;
+    pub(crate) fn new(device: wgpu::Device, width: u32, height: u32) -> Self {
+        let unpadded = width * 4;
         let padded_bytes_per_row =
             unpadded.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
                 * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("avm-readback"),
-            size: u64::from(padded_bytes_per_row) * u64::from(size.height),
+            size: u64::from(padded_bytes_per_row) * u64::from(height),
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
@@ -40,7 +38,7 @@ impl TextureReadback {
             device,
             buffer,
             padded_bytes_per_row,
-            size,
+            size: (width, height),
         }
     }
 
@@ -58,12 +56,12 @@ impl TextureReadback {
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(self.padded_bytes_per_row),
-                    rows_per_image: Some(self.size.height),
+                    rows_per_image: Some(self.size.1),
                 },
             },
             wgpu::Extent3d {
-                width: self.size.width,
-                height: self.size.height,
+                width: self.size.0,
+                height: self.size.1,
                 depth_or_array_layers: 1,
             },
         );
@@ -106,15 +104,15 @@ impl TextureReadback {
             format,
             wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
         );
-        let mut rgba = Vec::with_capacity((self.size.width * self.size.height * 4) as usize);
+        let mut rgba = Vec::with_capacity((self.size.0 * self.size.1 * 4) as usize);
         {
             let mapped = self
                 .buffer
                 .slice(..)
                 .get_mapped_range()
                 .map_err(ReadbackError::new)?;
-            let row_bytes = (self.size.width * 4) as usize;
-            for row in 0..self.size.height as usize {
+            let row_bytes = (self.size.0 * 4) as usize;
+            for row in 0..self.size.1 as usize {
                 let start = row * self.padded_bytes_per_row as usize;
                 for pixel in mapped[start..start + row_bytes].chunks_exact(4) {
                     let [slot0, slot1, slot2, slot3] =

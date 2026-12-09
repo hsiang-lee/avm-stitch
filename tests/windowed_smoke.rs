@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::calibration::Calibration;
 use avm_stitch::render::{
-    load_camera_image, render_all_views_with, PackedVertex, RenderSize, BACKGROUND_CLEAR,
+    load_camera_image, render_all_views_with, PackedVertex, BACKGROUND_CLEAR,
 };
 use avm_stitch::render::OrbitController;
 
@@ -77,7 +77,7 @@ fn data_dir() -> PathBuf {
 }
 
 /// Renders the same camera the viewer starts with, offscreen, at the same size.
-fn reference_frame(data_dir: &Path, size: RenderSize) -> Vec<u8> {
+fn reference_frame(data_dir: &Path, width: u32, height: u32) -> Vec<u8> {
     let calibration = Calibration::load_from_path(data_dir.join("calibration.json"))
         .expect("calibration.json must load");
     let bowl = calibration.bowl_params();
@@ -91,13 +91,14 @@ fn reference_frame(data_dir: &Path, size: RenderSize) -> Vec<u8> {
     let vertices = PackedVertex::vertex_buffer(&model);
     let indices = PackedVertex::index_buffer(&model);
     let controller = OrbitController::from_home(&bowl);
-    let view = controller.view_spec(size.width as f32 / size.height as f32);
+    let view = controller.view_spec(width as f32 / height as f32);
     render_all_views_with(
         &vertices,
         &indices,
         &images,
         &[view],
-        RenderSize::new(size.width, size.height),
+        width,
+        height,
         BACKGROUND_CLEAR,
     )
     .expect("the viewer just created a device, so the reference render must succeed")
@@ -178,7 +179,7 @@ fn windowed_viewer_draws_two_frames_and_exits() {
         image.dimensions(),
         "unexpected screenshot size"
     );
-    let reference = reference_frame(&data_dir, RenderSize::new(width, height));
+    let reference = reference_frame(&data_dir, width, height);
     let actual = image.as_raw();
     assert_eq!(
         reference.len(),

@@ -7,7 +7,7 @@ use avm_stitch::bowl::{BowlModel, BowlParams};
 use avm_stitch::camera::{make_camera_model, Camera, CameraExtrinsics, CameraModelParams, KbParams};
 use avm_stitch::{Matrix3, Vector3};
 use avm_stitch::render::vertex::{PackedVertex, MAX_CAMERAS};
-use avm_stitch::render::{render_all_views, render_all_views_with, Gpu, RenderError, RenderSize, to_render_basis, ViewSpec};
+use avm_stitch::render::{render_all_views, render_all_views_with, Gpu, RenderError, to_render_basis, ViewSpec};
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
@@ -153,7 +153,8 @@ fn render_views(
         indices,
         images,
         views,
-        RenderSize::new(WIDTH, HEIGHT),
+        WIDTH,
+        HEIGHT,
         clear,
     )
 }
@@ -165,11 +166,12 @@ fn render_views_at(
     indices: &[u32],
     images: &[image::RgbaImage],
     views: &[ViewSpec],
-    size: RenderSize,
+    width: u32,
+    height: u32,
     clear: [f64; 4],
 ) -> Option<Vec<Vec<u8>>> {
     let _gpu = gpu_lock();
-    match render_all_views_with(vertices, indices, images, views, size, clear) {
+    match render_all_views_with(vertices, indices, images, views, width, height, clear) {
         Ok(frames) => Some(frames),
         Err(RenderError::NoAdapter) => {
             eprintln!("skipping offscreen check: no wgpu adapter available");
@@ -341,7 +343,8 @@ fn empty_scene_is_rejected() {
         &empty_indices,
         &[],
         &[top_down_view()],
-        RenderSize::new(WIDTH, HEIGHT),
+        WIDTH,
+        HEIGHT,
     )
     .expect_err("empty scene must fail");
     assert!(matches!(err, RenderError::EmptyScene));
@@ -353,7 +356,8 @@ fn empty_scene_is_rejected() {
         &[],
         &[],
         &[top_down_view()],
-        RenderSize::new(WIDTH, HEIGHT),
+        WIDTH,
+        HEIGHT,
     )
     .expect_err("vertices without indices must fail");
     assert!(matches!(err, RenderError::EmptyScene));
@@ -377,7 +381,8 @@ fn more_cameras_than_the_packed_layout_is_rejected() {
         &indices,
         &images,
         &[top_down_view()],
-        RenderSize::new(WIDTH, HEIGHT),
+        WIDTH,
+        HEIGHT,
     )
     .expect_err("9 cameras must be rejected");
     assert!(
@@ -631,7 +636,8 @@ fn ship_scale_views_are_not_background() {
         &indices,
         &images,
         &views,
-        RenderSize::new(SHIP_WIDTH, SHIP_HEIGHT),
+        SHIP_WIDTH,
+        SHIP_HEIGHT,
         [0.0, 0.0, 0.0, 1.0],
     ) else {
         return;

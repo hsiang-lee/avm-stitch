@@ -5,7 +5,6 @@ mod scene;
 
 use crate::render::error::RenderError;
 use crate::render::readback::TextureReadback;
-use crate::render::target::RenderSize;
 
 use scene::Scene;
 
@@ -60,7 +59,8 @@ impl Gpu {
     /// a usable format.
     pub fn for_window(
         target: impl Into<wgpu::SurfaceTarget<'static>>,
-        size: RenderSize,
+        width: u32,
+        height: u32,
         want_copy: bool,
     ) -> Result<Self, RenderError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
@@ -77,7 +77,7 @@ impl Gpu {
             format: wgpu::TextureFormat::Rgba8Unorm,
             scene: None,
         };
-        let (config, format) = gpu.surface_config(&surface, size, want_copy)?;
+        let (config, format) = gpu.surface_config(&surface, width, height, want_copy)?;
         gpu.format = format;
         gpu.surface = Some(SurfaceState { surface, config });
         Ok(gpu)
@@ -111,7 +111,8 @@ impl Gpu {
     fn surface_config(
         &self,
         surface: &wgpu::Surface<'_>,
-        size: RenderSize,
+        width: u32,
+        height: u32,
         want_copy: bool,
     ) -> Result<(wgpu::SurfaceConfiguration, wgpu::TextureFormat), RenderError> {
         let capabilities = surface.get_capabilities(&self.adapter);
@@ -133,8 +134,8 @@ impl Gpu {
             usage,
             format,
             color_space: wgpu::SurfaceColorSpace::Auto,
-            width: size.width.max(1),
-            height: size.height.max(1),
+            width: width.max(1),
+            height: height.max(1),
             present_mode: wgpu::PresentMode::Fifo,
             desired_maximum_frame_latency: 2,
             alpha_mode: capabilities
@@ -170,21 +171,21 @@ impl Gpu {
         }
     }
 
-    pub fn resize_surface(&mut self, size: RenderSize) {
+    pub fn resize_surface(&mut self, width: u32, height: u32) {
         let Some(state) = self.surface.as_mut() else {
             return;
         };
-        state.config.width = size.width;
-        state.config.height = size.height;
+        state.config.width = width;
+        state.config.height = height;
         state.surface.configure(&self.device, &state.config);
     }
 
-    pub fn color_target(&self, size: RenderSize) -> (wgpu::Texture, wgpu::TextureView) {
+    pub fn color_target(&self, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("avm-offscreen-color"),
             size: wgpu::Extent3d {
-                width: size.width,
-                height: size.height,
+                width,
+                height,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -198,13 +199,13 @@ impl Gpu {
         (texture, view)
     }
 
-    pub fn depth_view(&self, size: RenderSize) -> wgpu::TextureView {
+    pub fn depth_view(&self, width: u32, height: u32) -> wgpu::TextureView {
         self.device
             .create_texture(&wgpu::TextureDescriptor {
                 label: Some("avm-depth"),
                 size: wgpu::Extent3d {
-                    width: size.width,
-                    height: size.height,
+                    width,
+                    height,
                     depth_or_array_layers: 1,
                 },
                 mip_level_count: 1,
@@ -230,7 +231,7 @@ impl Gpu {
         self.queue.present(frame);
     }
 
-    pub fn readback(&self, size: RenderSize) -> TextureReadback {
-        TextureReadback::new(self.device.clone(), size)
+    pub fn readback(&self, width: u32, height: u32) -> TextureReadback {
+        TextureReadback::new(self.device.clone(), width, height)
     }
 }

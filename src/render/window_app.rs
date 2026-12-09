@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::render::gpu::{FrameRequest, Gpu};
 use crate::render::{
-    PackedVertex, ReadbackError, RenderError, RenderSize, RenderTarget, BACKGROUND_CLEAR,
+    PackedVertex, ReadbackError, RenderError, RenderTarget, BACKGROUND_CLEAR,
 };
 use thiserror::Error;
 use winit::application::ApplicationHandler;
@@ -140,11 +140,8 @@ impl RenderState {
         if size.width == 0 || size.height == 0 {
             return;
         }
-        self.gpu
-            .resize_surface(RenderSize::new(size.width, size.height));
-        self.depth = self
-            .gpu
-            .depth_view(RenderSize::new(size.width, size.height));
+        self.gpu.resize_surface(size.width, size.height);
+        self.depth = self.gpu.depth_view(size.width, size.height);
         self.window.request_redraw();
     }
 }
@@ -164,7 +161,7 @@ pub struct WindowApp {
     error: Option<ViewerError>,
     frames: Option<NonZeroU32>,
     frames_drawn: u32,
-    presented_size: Option<RenderSize>,
+    presented_size: Option<(u32, u32)>,
     screenshot: Option<PathBuf>,
     screenshot_taken: bool,
 }
@@ -217,7 +214,7 @@ impl WindowApp {
             match self.presented_size {
                 Some(size) => println!(
                     "Presented {} frame(s) at {}x{}",
-                    self.frames_drawn, size.width, size.height
+                    self.frames_drawn, size.0, size.1
                 ),
                 None => println!("Presented {} frame(s)", self.frames_drawn),
             }
@@ -244,10 +241,11 @@ impl WindowApp {
                 .map_err(|error| ViewerError::Window(error.to_string()))?,
         );
         let size = window.inner_size();
-        let size = RenderSize::new(size.width.max(1), size.height.max(1));
-        let gpu = Gpu::for_window(window.clone(), size, self.screenshot.is_some())?
+        let width = size.width.max(1);
+        let height = size.height.max(1);
+        let gpu = Gpu::for_window(window.clone(), width, height, self.screenshot.is_some())?
             .with_scene(&vertices, &indices, &images)?;
-        let depth = gpu.depth_view(size);
+        let depth = gpu.depth_view(width, height);
         Ok(RenderState { window, gpu, depth })
     }
 
@@ -265,12 +263,13 @@ impl WindowApp {
             FrameRequest::Idle => return Ok(FrameOutcome::skipped()),
         };
         let size = state.window.inner_size();
-        let size = RenderSize::new(size.width.max(1), size.height.max(1));
+        let width = size.width.max(1);
+        let height = size.height.max(1);
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
         let mut encoder = state.gpu.encoder("avm-window-encoder");
-        let aspect = size.width as f32 / size.height as f32;
+        let aspect = width as f32 / height as f32;
         state.gpu.render(
             &mut encoder,
             RenderTarget {
@@ -282,7 +281,7 @@ impl WindowApp {
         )?;
         state.gpu.submit(encoder);
         if let Some(path) = screenshot {
-            self.capture_surface(state, &frame.texture, size, path)?;
+            self.capture_surface(state, &frame.texture, width, height, path)?;
         }
         state.gpu.present(frame);
         Ok(FrameOutcome::presented(screenshot.is_some()))
@@ -294,16 +293,17 @@ impl WindowApp {
         &self,
         state: &RenderState,
         texture: &wgpu::Texture,
-        size: RenderSize,
+        width: u32,
+        height: u32,
         path: &Path,
     ) -> Result<(), ViewerError> {
-        let readback = state.gpu.readback(size);
+        let readback = state.gpu.readback(width, height);
         let mut encoder = state.gpu.encoder("avm-screenshot-encoder");
         readback.copy_from_texture(&mut encoder, texture);
         state.gpu.submit(encoder);
         let rgba = readback.read_opaque(state.gpu.format())?;
 
-        let image = image::RgbaImage::from_raw(size.width, size.height, rgba)
+        let image = image::RgbaImage::from_raw(width, height, rgba)
             .ok_or_else(|| ViewerError::Screenshot("frame buffer size does not match".into()))?;
         image
             .save_with_format(path, image::ImageFormat::Png)
@@ -359,8 +359,7 @@ impl WindowApp {
                 self.screenshot_taken |= outcome.screenshot;
                 if outcome.presented {
                     let size = state.window.inner_size();
-                    self.presented_size =
-                        Some(RenderSize::new(size.width.max(1), size.height.max(1)));
+                    self.presented_size = Some((size.width.max(1), size.height.max(1)));
                 }
                 let (drawn, step) = next_step(outcome, self.frames_drawn, self.frames);
                 self.frames_drawn = drawn;
