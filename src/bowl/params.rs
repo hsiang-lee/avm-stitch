@@ -1,6 +1,11 @@
 //! Bowl geometry parameters and block-boat mesh generation.
 
+#[cfg(feature = "render")]
+use nalgebra::Vector3;
+
 use crate::bowl::mesh::Mesh;
+#[cfg(feature = "render")]
+use crate::bowl::to_render_basis;
 
 /// Outer radius of the calibrated reference bowl.
 pub const CALIBRATED_ANCHOR_OUTER_RADIUS: f64 = 12.6;
@@ -12,6 +17,14 @@ pub struct ViewPose {
     pub target: [f64; 3],
     pub up: [f64; 3],
     pub fovy_deg: f64,
+}
+
+#[cfg(feature = "render")]
+impl ViewPose {
+    /// Eye minus target in the render basis; the orbit distance is its length.
+    pub(crate) fn render_offset(&self) -> Vector3<f64> {
+        Vector3::from(to_render_basis(self.position)) - Vector3::from(to_render_basis(self.target))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

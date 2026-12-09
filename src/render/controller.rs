@@ -10,11 +10,6 @@ const ZOOM_PER_PIXEL: f64 = 0.01;
 /// Keep the view direction off the poles so the up vector stays usable.
 const MAX_PITCH_DEG: f64 = 89.0;
 
-/// Eye minus target in the render basis; the orbit distance is its length.
-fn offset_from_pose(pose: &ViewPose) -> Vector3<f64> {
-    Vector3::from(to_render_basis(pose.position)) - Vector3::from(to_render_basis(pose.target))
-}
-
 /// Which trackball operation a drag performs. The controller maps the held
 /// buttons to this; the priority is left, then right, then middle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,7 +65,7 @@ pub struct OrbitCamera {
 impl OrbitCamera {
     pub fn from_pose(pose: &ViewPose, clip: ClipPlanes) -> Self {
         let target = Vector3::from(to_render_basis(pose.target));
-        let offset = offset_from_pose(pose);
+        let offset = pose.render_offset();
         let distance = offset.norm();
         let (yaw_deg, pitch_deg) = if distance > 0.0 {
             (
@@ -148,12 +143,7 @@ impl OrbitCamera {
             &Point3::new(target.x as f32, target.y as f32, target.z as f32),
             &Vector3::new(up.x as f32, up.y as f32, up.z as f32),
         );
-        let view_proj = wgpu_perspective(
-            self.fovy_deg as f32,
-            aspect,
-            self.clip.near as f32,
-            self.clip.far as f32,
-        ) * view;
+        let view_proj = self.perspective(aspect) * view;
 
         let mut columns = [[0.0f32; 4]; 4];
         for col in 0..4 {
@@ -162,6 +152,25 @@ impl OrbitCamera {
             }
         }
         columns
+    }
+
+    /// `nalgebra::Perspective3` uses the OpenGL convention `-1 <= z_ndc <= 1`, so
+    /// its near plane would be clipped away and the depth test would reject most of
+    /// the scene. With `w_clip = -z_view`, the wgpu mapping is
+    /// `z_clip = far * (z_view + near) / (near - far)` and therefore
+    /// `z_ndc = far * (z_view + near) / (z_view * (far - near))`, i.e.
+    /// `m22 = far/(near-far)`, `m23 = far*near/(near-far)`, `m32 = -1`.
+    fn perspective(&self, aspect: f32) -> Matrix4<f32> {
+        let near = self.clip.near as f32;
+        let far = self.clip.far as f32;
+        let f = 1.0 / (0.5 * (self.fovy_deg as f32).to_radians()).tan();
+        let mut projection = Matrix4::zeros();
+        projection[(0, 0)] = f / aspect;
+        projection[(1, 1)] = f;
+        projection[(2, 2)] = far / (near - far);
+        projection[(2, 3)] = far * near / (near - far);
+        projection[(3, 2)] = -1.0;
+        projection
     }
 }
 
@@ -202,7 +211,7 @@ pub struct OrbitController {
 impl OrbitController {
     pub fn from_home(bowl: &BowlParams) -> Self {
         let pose = bowl.home_view_pose();
-        let clip = bowl.clip_planes_for(offset_from_pose(&pose).norm());
+        let clip = bowl.clip_planes_for(pose.render_offset().norm());
         Self::from_pose(&pose, clip)
     }
 
@@ -238,25 +247,6 @@ impl OrbitController {
     pub fn view_projection(&self, aspect: f32) -> [[f32; 4]; 4] {
         self.camera.view_projection(aspect)
     }
-}
-
-/// Right-handed perspective for wgpu clip space (`0 <= z_ndc <= 1`).
-///
-/// `nalgebra::Perspective3` uses the OpenGL convention `-1 <= z_ndc <= 1`, so
-/// its near plane would be clipped away and the depth test would reject most of
-/// the scene. With `w_clip = -z_view`, the wgpu mapping is
-/// `z_clip = far * (z_view + near) / (near - far)` and therefore
-/// `z_ndc = far * (z_view + near) / (z_view * (far - near))`, i.e.
-/// `m22 = far/(near-far)`, `m23 = far*near/(near-far)`, `m32 = -1`.
-fn wgpu_perspective(fov_y_deg: f32, aspect: f32, near: f32, far: f32) -> Matrix4<f32> {
-    let f = 1.0 / (0.5 * fov_y_deg.to_radians()).tan();
-    let mut projection = Matrix4::zeros();
-    projection[(0, 0)] = f / aspect;
-    projection[(1, 1)] = f;
-    projection[(2, 2)] = far / (near - far);
-    projection[(2, 3)] = far * near / (near - far);
-    projection[(3, 2)] = -1.0;
-    projection
 }
 
 #[cfg(test)]
