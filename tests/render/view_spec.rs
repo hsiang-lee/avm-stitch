@@ -11,7 +11,7 @@ fn transform(m: &[[f32; 4]; 4], p: [f32; 4]) -> [f32; 4] {
     out
 }
 
-/// A pose in the calibration basis (z-up), like every `ViewPose`.
+/// A pose in the config basis (z-up), like every `ViewPose`.
 fn view_projection(
     position: [f64; 3],
     target: [f64; 3],

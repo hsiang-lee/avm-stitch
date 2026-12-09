@@ -1,15 +1,15 @@
 use std::path::PathBuf;
 
 use avm_stitch::bowl::BowlModel;
-use avm_stitch::calibration::Calibration;
+use avm_stitch::config::Config;
 
 fn examples_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples")
 }
 
-fn load(data_set: &str) -> Calibration {
+fn load(data_set: &str) -> Config {
     let path = examples_dir().join(data_set).join("calibration.json");
-    Calibration::load_from_path(path).expect("example calibration must load")
+    Config::load_from_path(path).expect("example config must load")
 }
 
 #[test]
@@ -102,20 +102,20 @@ fn data_8_loads_eight_large_format_cameras() {
 
 #[test]
 fn malformed_json_is_rejected() {
-    let err = Calibration::load_from_str("{ not json").err().expect("must fail to parse");
+    let err = Config::load_from_str("{ not json").err().expect("must fail to parse");
     assert!(matches!(
         err,
-        avm_stitch::calibration::CalibrationError::Json(_)
+        avm_stitch::config::ConfigError::Json(_)
     ));
 }
 
 #[test]
 fn empty_camera_list_is_rejected() {
     let content = r#"{"car":{"length":5.6,"width":2.2},"cameras":[]}"#;
-    let err = Calibration::load_from_str(content).err().expect("no cameras must fail");
+    let err = Config::load_from_str(content).err().expect("no cameras must fail");
     assert!(matches!(
         err,
-        avm_stitch::calibration::CalibrationError::NoCameras
+        avm_stitch::config::ConfigError::NoCameras
     ));
 }
 
@@ -124,9 +124,9 @@ fn non_positive_car_size_is_rejected() {
     let content = r#"{"car":{"length":0.0,"width":2.2},"cameras":[
         {"width":640,"height":480,"intrinsics":{},"extrinsics":{"r":[[1,0,0],[0,1,0],[0,0,1]],"t":[0,0,0]}}
     ]}"#;
-    let err = Calibration::load_from_str(content).err().expect("zero car length must fail");
+    let err = Config::load_from_str(content).err().expect("zero car length must fail");
     match err {
-        avm_stitch::calibration::CalibrationError::NonPositiveCarSize { length, width } => {
+        avm_stitch::config::ConfigError::NonPositiveCarSize { length, width } => {
             assert_eq!(0.0, length);
             assert_eq!(2.2, width);
         }
@@ -139,7 +139,7 @@ fn camera_model_error_names_the_offending_camera() {
     let content = r#"{"car":{"length":5.6,"width":2.2},"cameras":[
         {"name":"broken","width":0,"height":480,"intrinsics":{},"extrinsics":{"r":[[1,0,0],[0,1,0],[0,0,1]],"t":[0,0,0]}}
     ]}"#;
-    let err = Calibration::load_from_str(content).err().expect("width 0 must fail");
+    let err = Config::load_from_str(content).err().expect("width 0 must fail");
     let message = err.to_string();
     assert!(message.contains("broken"), "got: {message}");
     assert!(message.contains("width"), "got: {message}");
@@ -148,7 +148,7 @@ fn camera_model_error_names_the_offending_camera() {
 #[test]
 fn missing_file_reports_the_path() {
     let missing = examples_dir().join("data_4").join("does_not_exist.json");
-    let err = Calibration::load_from_path(&missing).err().expect("missing file must fail");
+    let err = Config::load_from_path(&missing).err().expect("missing file must fail");
     let message = err.to_string();
     assert!(message.contains("does_not_exist.json"), "got: {message}");
 }

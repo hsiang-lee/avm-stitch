@@ -6,7 +6,7 @@ pub struct Camera {
     name: String,
     extrinsics: CameraExtrinsics,
     model: Box<dyn CameraModel>,
-    /// Calibration image for this camera; empty when the camera has no image.
+    /// Input image for this camera; empty when the camera has no image.
     image_file: String,
 }
 

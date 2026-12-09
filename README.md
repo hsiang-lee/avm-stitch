@@ -4,7 +4,7 @@
 
 Rust package that stitches N fisheye cameras into a 3D AVM (Around View Monitor / 360° bird's-eye) surround view.
 
-- **Pure algorithm core** — the `camera`, `bowl`, `depth` and `calibration` modules hold the geometry and camera math with no GPU, no image and no OS dependency, and compile without any feature flag.
+- **Pure algorithm core** — the `camera`, `bowl`, `depth` and `config` modules hold the geometry and camera math with no GPU, no image and no OS dependency, and compile without any feature flag.
 - **Headless rendering** — the `render` feature draws four views offscreen with wgpu, so it runs in containers and CI on any Vulkan/Metal/DX12 adapter (software rasterisers included).
 - **N cameras** — up to 8 by architecture; configuration accepts N ∈ [1, 8]. Typical installs use 4 (front/rear/left/right) or 8 cameras.
 - **Optional window** — the `viewer` feature opens the same scene interactively; close the window to exit.
@@ -61,7 +61,7 @@ The repository is one Cargo package, `avm-stitch`, with feature flags instead of
 
 | feature | contents | notable dependencies |
 |---|---|---|
-| *(always on)* | `camera`, `bowl`, `depth`, `calibration` | `nalgebra`, `serde`, `thiserror` — no GPU, no image, no OS |
+| *(always on)* | `camera`, `bowl`, `depth`, `config` | `nalgebra`, `serde`, `thiserror` — no GPU, no image, no OS |
 | `render` | the `render` module (wgpu offscreen path, WGSL shader, vertex packing, texture readback) | `wgpu`, `naga`, `bytemuck`, `pollster`, `image` |
 | `viewer` | `render::window_app` and the `avm_viewer` example | `winit` |
 
@@ -72,7 +72,7 @@ src/lib.rs               module root
 src/camera/              camera models, extrinsics
 src/bowl/                bowl geometry and blend weights
 src/depth/               rectification and ground-plane depth
-src/calibration.rs       calibration JSON
+src/config.rs            calibration JSON loader
 src/render/              wgpu render path                 #[cfg(feature = "render")]
 src/render/window_app.rs interactive window                #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   interactive viewer                required-features = ["viewer"]
@@ -80,7 +80,7 @@ tests/bowl.rs            bowl tests, one module per file under tests/bowl/
 tests/camera.rs          camera tests, one module per file under tests/camera/
 tests/depth.rs           depth tests, one module per file under tests/depth/
 tests/render.rs          render tests, one module per file under tests/render/
-tests/*.rs               single-module suites (calibration,
+tests/*.rs               single-module suites (config,
                          dependency_contract)
 tests/common/            helpers shared by the grouped suites
 tests/fixtures/parity/   reference images for the parity test
@@ -291,7 +291,7 @@ GPU-backed tests skip when the machine has no adapter; parity deliberately fails
 }
 ```
 
-`avm_stitch::calibration::Calibration::load_from_path` reads it; `bowl_params()` derives the bowl from the `car` block.
+`avm_stitch::config::Config::load_from_path` reads it; `bowl_params()` derives the bowl from the `car` block.
 
 ## 12. Extending beyond 8 cameras
 

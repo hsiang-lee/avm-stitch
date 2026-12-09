@@ -4,7 +4,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use avm_stitch::calibration::Calibration;
+use avm_stitch::config::Config;
 use avm_stitch::camera::Camera;
 use avm_stitch::depth::{
     depth_from_disparity, plan_pair, rectified_grid_direction, CameraSide, RectificationPlan,
@@ -12,12 +12,12 @@ use avm_stitch::depth::{
 };
 use avm_stitch::Vector3;
 
-fn data_4() -> Calibration {
+fn data_4() -> Config {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/data_4/calibration.json");
-    Calibration::load_from_path(path).expect("data_4 calibration must load")
+    Config::load_from_path(path).expect("data_4 config must load")
 }
 
-fn camera<'a>(cal: &'a Calibration, name: &str) -> &'a Camera {
+fn camera<'a>(cal: &'a Config, name: &str) -> &'a Camera {
     cal.cameras
         .iter()
         .find(|c| c.name() == name)

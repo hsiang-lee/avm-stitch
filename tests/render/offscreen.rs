@@ -22,7 +22,7 @@ fn gpu_lock() -> std::sync::MutexGuard<'static, ()> {
     GPU_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// A pose in the calibration basis (z-up), like every `ViewPose`.
+/// A pose in the config basis (z-up), like every `ViewPose`.
 fn view_projection(
     position: [f64; 3],
     target: [f64; 3],

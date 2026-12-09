@@ -4,7 +4,7 @@
 
 把 N 路鱼眼相机拼接成 3D AVM（Around View Monitor / 360° 鸟瞰）环视的 Rust package。
 
-- **纯算法核心** — `camera`、`bowl`、`depth`、`calibration` 模块承载几何与相机数学，零 GPU、零图像库、零 OS 依赖，且不依赖任何 feature。
+- **纯算法核心** — `camera`、`bowl`、`depth`、`config` 模块承载几何与相机数学，零 GPU、零图像库、零 OS 依赖，且不依赖任何 feature。
 - **离屏渲染** — `render` feature 用 wgpu 离屏绘制四个视角，可在容器与 CI 中跑在任何 Vulkan/Metal/DX12 适配器上（含软件光栅化器）。
 - **N 路相机** — 架构上限 8 路；配置接受 N ∈ [1, 8]。常见部署为 4 路（前/后/左/右）或 8 路。
 - **可选窗口** — `viewer` feature 以交互方式打开同一场景；关闭窗口即退出。
@@ -61,7 +61,7 @@ AVM 系统在车辆四周安装 N 路鱼眼相机（FOV 通常 > 180°），相�
 
 | feature | 内容 | 主要依赖 |
 |---|---|---|
-| （始终启用） | `camera`、`bowl`、`depth`、`calibration` | `nalgebra`、`serde`、`thiserror` — 无 GPU、无图像库、无 OS 依赖 |
+| （始终启用） | `camera`、`bowl`、`depth`、`config` | `nalgebra`、`serde`、`thiserror` — 无 GPU、无图像库、无 OS 依赖 |
 | `render` | `render` 模块（wgpu 离屏路径、WGSL shader、顶点打包、纹理回读） | `wgpu`、`naga`、`bytemuck`、`pollster`、`image` |
 | `viewer` | `render::window_app` 与 `avm_viewer` 示例 | `winit` |
 
@@ -72,7 +72,7 @@ src/lib.rs               模块根
 src/camera/              相机模型、外参
 src/bowl/                碗几何与融合权重
 src/depth/               球面校正与地面深度
-src/calibration.rs       标定 JSON
+src/config.rs            标定 JSON 加载
 src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
 src/render/window_app.rs 交互窗口                          #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
@@ -80,7 +80,7 @@ tests/bowl.rs            碗测试，tests/bowl/ 下每个文件一个模块
 tests/camera.rs          相机测试，tests/camera/ 下每个文件一个模块
 tests/depth.rs           深度测试，tests/depth/ 下每个文件一个模块
 tests/render.rs          渲染测试，tests/render/ 下每个文件一个模块
-tests/*.rs               单模块测试（calibration、
+tests/*.rs               单模块测试（config、
                          dependency_contract）
 tests/common/            分组测试共用的 helper
 tests/fixtures/parity/   对拍参考图
@@ -291,7 +291,7 @@ cargo test --test render
 }
 ```
 
-由 `avm_stitch::calibration::Calibration::load_from_path` 读取；`bowl_params()` 从 `car` 段派生碗参数。
+由 `avm_stitch::config::Config::load_from_path` 读取；`bowl_params()` 从 `car` 段派生碗参数。
 
 ## 12. 扩展到 8 路以上
 

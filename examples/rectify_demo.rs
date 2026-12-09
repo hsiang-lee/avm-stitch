@@ -5,7 +5,7 @@ use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use avm_stitch::calibration::Calibration;
+use avm_stitch::config::Config;
 use avm_stitch::camera::Camera;
 use avm_stitch::depth::{
     camera_direction, depth_from_disparity, direction_visible, left_ray_world,
@@ -191,32 +191,32 @@ fn parse_options() -> Result<DemoOptions, Box<dyn Error>> {
     Ok(options)
 }
 
-fn camera_index(calibration: &Calibration, name: &str) -> Result<usize, Box<dyn Error>> {
-    calibration
+fn camera_index(config: &Config, name: &str) -> Result<usize, Box<dyn Error>> {
+    config
         .cameras
         .iter()
         .position(|c| c.name() == name)
-        .ok_or_else(|| format!("camera '{name}' not in calibration").into())
+        .ok_or_else(|| format!("camera '{name}' not in config").into())
 }
 
 fn resolve_pairs(
-    calibration: &Calibration,
+    config: &Config,
     requested: &[(String, String)],
 ) -> Result<Vec<(usize, usize)>, Box<dyn Error>> {
     if !requested.is_empty() {
         let mut resolved = Vec::with_capacity(requested.len());
         for (a, b) in requested {
-            resolved.push((camera_index(calibration, a)?, camera_index(calibration, b)?));
+            resolved.push((camera_index(config, a)?, camera_index(config, b)?));
         }
         return Ok(resolved);
     }
 
-    let mut order: Vec<usize> = (0..calibration.cameras.len()).collect();
+    let mut order: Vec<usize> = (0..config.cameras.len()).collect();
     order.sort_by(|&i, &j| {
-        calibration.cameras[i]
+        config.cameras[i]
             .extrinsics()
             .azimuth_deg()
-            .partial_cmp(&calibration.cameras[j].extrinsics().azimuth_deg())
+            .partial_cmp(&config.cameras[j].extrinsics().azimuth_deg())
             .expect("finite azimuths")
     });
     Ok((0..order.len())
@@ -1057,7 +1057,7 @@ struct PairReport {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let options = parse_options()?;
-    let calibration = Calibration::load_from_path(&options.calibration)?;
+    let config = Config::load_from_path(&options.calibration)?;
     let cal_dir = options
         .calibration
         .parent()
@@ -1065,7 +1065,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .unwrap_or_else(|| PathBuf::from("."));
 
     let requested = options.pairs.clone().unwrap_or_default();
-    let pairs = resolve_pairs(&calibration, &requested)?;
+    let pairs = resolve_pairs(&config, &requested)?;
     fs::create_dir_all(&options.out)?;
 
     println!(
@@ -1078,8 +1078,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut depth_lines = Vec::new();
 
     for (index, &(ia, ib)) in pairs.iter().enumerate() {
-        let a = &calibration.cameras[ia];
-        let b = &calibration.cameras[ib];
+        let a = &config.cameras[ia];
+        let b = &config.cameras[ib];
         let names = format!("{}-{}", a.name(), b.name());
 
         let rectify_options = RectifyOptions {
@@ -1178,7 +1178,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         });
     }
     let mut report = String::new();
-    report.push_str(&format!("calibration: {}\n", options.calibration.display()));
+    report.push_str(&format!("config: {}\n", options.calibration.display()));
     report.push_str(&format!("out: {}\n", options.out.display()));
     report.push_str(&format!("step_deg: {}\n", options.step_deg));
     report.push_str(&format!("pairs: {}\n\n", pairs.len()));

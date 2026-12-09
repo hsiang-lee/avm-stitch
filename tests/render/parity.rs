@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use avm_stitch::bowl::BowlModel;
-use avm_stitch::calibration::Calibration;
+use avm_stitch::config::Config;
 use avm_stitch::render::{
     render_all_views_with, OrbitCamera, PackedVertex, RenderError, BACKGROUND_CLEAR,
 };
@@ -32,12 +32,12 @@ fn fixture_dir() -> PathBuf {
 }
 
 fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
-    let calibration = Calibration::load_from_path(data_dir.join("calibration.json"))
+    let config = Config::load_from_path(data_dir.join("calibration.json"))
         .expect("calibration.json must load");
-    let bowl = calibration.bowl_params();
-    let model = BowlModel::new(&bowl, &calibration.cameras);
+    let bowl = config.bowl_params();
+    let model = BowlModel::new(&bowl, &config.cameras);
 
-    let images: Vec<_> = calibration
+    let images: Vec<_> = config
         .cameras
         .iter()
         .map(|camera| {

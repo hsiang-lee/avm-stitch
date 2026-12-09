@@ -1,7 +1,7 @@
 use std::f64::consts::PI;
 use std::path::PathBuf;
 
-use avm_stitch::calibration::Calibration;
+use avm_stitch::config::Config;
 use avm_stitch::camera::{
     make_camera_model, Camera, CameraExtrinsics, CameraModelParams, KbParams,
 };
@@ -11,12 +11,12 @@ use avm_stitch::depth::{
 };
 use avm_stitch::{Matrix3, Vector3};
 
-fn data_4() -> Calibration {
+fn data_4() -> Config {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/data_4/calibration.json");
-    Calibration::load_from_path(path).expect("data_4 calibration must load")
+    Config::load_from_path(path).expect("data_4 config must load")
 }
 
-fn camera<'a>(cal: &'a Calibration, name: &str) -> &'a Camera {
+fn camera<'a>(cal: &'a Config, name: &str) -> &'a Camera {
     cal.cameras
         .iter()
         .find(|c| c.name() == name)
@@ -327,17 +327,17 @@ fn synthetic_camera(
     )
 }
 
-fn load_calibration(name: &str) -> Calibration {
+fn load_config(name: &str) -> Config {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("examples")
         .join(name)
         .join("calibration.json");
-    Calibration::load_from_path(path).expect("calibration must load")
+    Config::load_from_path(path).expect("config must load")
 }
 
 /// Cameras ordered by azimuth, paired with the next one (cyclic); the same order
 /// the demo's `resolve_pairs` uses.
-fn adjacent_pairs(cal: &Calibration) -> Vec<(usize, usize)> {
+fn adjacent_pairs(cal: &Config) -> Vec<(usize, usize)> {
     let mut order: Vec<usize> = (0..cal.cameras.len()).collect();
     order.sort_by(|&i, &j| {
         cal.cameras[i]
@@ -359,7 +359,7 @@ fn median(values: &mut [f64]) -> f64 {
 /// Signed `col_left - col_right` for theoretical ground (`z = 0`) correspondences
 /// of one pair, using the plan's own left/right assignment.
 fn signed_ground_disparities(
-    cal: &Calibration,
+    cal: &Config,
     ia: usize,
     ib: usize,
 ) -> (String, Vec<f64>) {
@@ -427,7 +427,7 @@ fn summarize(label: &str, disparities: &mut [f64]) -> ((f64, f64), String) {
 /// the ground disparity the stereo matcher sees is positive.
 #[test]
 fn disparity_sign_is_positive_for_every_pair() {
-    let cal = load_calibration("data_4");
+    let cal = load_config("data_4");
     let pairs = adjacent_pairs(&cal);
     assert_eq!(4, pairs.len(), "data_4 must give four adjacent pairs");
 
@@ -448,7 +448,7 @@ fn disparity_sign_is_positive_for_every_pair() {
         "every adjacent data_4 pair must have positive signed disparity\n{report}"
     );
 
-    let cal8 = load_calibration("data_8");
+    let cal8 = load_config("data_8");
     let mut report8 = String::from("data_8 (informational, polar pairs may degenerate):\n");
     for (ia, ib) in adjacent_pairs(&cal8) {
         let (label, mut disparities) = signed_ground_disparities(&cal8, ia, ib);

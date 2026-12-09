@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use avm_stitch::bowl::BowlModel;
-use avm_stitch::calibration::Calibration;
+use avm_stitch::config::Config;
 use avm_stitch::render::{OrbitController, PackedVertex, WindowApp};
 
 const DEFAULT_DATA_DIR: &str = "examples/data_8";
@@ -40,10 +40,10 @@ fn parse_args() -> Result<PathBuf, String> {
 
 fn run(data_dir: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
     let json_path = data_dir.join("calibration.json");
-    let calibration = Calibration::load_from_path(&json_path)?;
-    let bowl = calibration.bowl_params();
-    let model = BowlModel::new(&bowl, &calibration.cameras);
-    let images = calibration
+    let config = Config::load_from_path(&json_path)?;
+    let bowl = config.bowl_params();
+    let model = BowlModel::new(&bowl, &config.cameras);
+    let images = config
         .cameras
         .iter()
         .map(|camera| {

@@ -60,13 +60,13 @@ pub struct CameraSpec {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct CalibrationFile {
+pub struct ConfigFile {
     pub car: CarSpec,
     pub cameras: Vec<CameraSpec>,
 }
 
 #[derive(Debug, Error)]
-pub enum CalibrationError {
+pub enum ConfigError {
     #[error("failed to read {path}: {source}")]
     Io {
         path: String,
@@ -90,23 +90,23 @@ pub enum CalibrationError {
     },
 }
 
-pub struct Calibration {
+pub struct Config {
     pub car: CarSpec,
     pub cameras: Vec<Camera>,
 }
 
-impl Calibration {
-    pub fn load_from_str(content: &str) -> Result<Self, CalibrationError> {
-        let file: CalibrationFile = serde_json::from_str(content)?;
+impl Config {
+    pub fn load_from_str(content: &str) -> Result<Self, ConfigError> {
+        let file: ConfigFile = serde_json::from_str(content)?;
 
         if file.car.length <= 0.0 || file.car.width <= 0.0 {
-            return Err(CalibrationError::NonPositiveCarSize {
+            return Err(ConfigError::NonPositiveCarSize {
                 length: file.car.length,
                 width: file.car.width,
             });
         }
         if file.cameras.is_empty() {
-            return Err(CalibrationError::NoCameras);
+            return Err(ConfigError::NoCameras);
         }
 
         let mut cameras = Vec::with_capacity(file.cameras.len());
@@ -125,7 +125,7 @@ impl Calibration {
                 fisheye_radius: 0.0,
             };
             let model = make_camera_model("kb", &CameraModelParams::Kb(params)).map_err(|source| {
-                CalibrationError::CameraModel {
+                ConfigError::CameraModel {
                     name: spec.name.clone(),
                     source,
                 }
@@ -146,9 +146,9 @@ impl Calibration {
         })
     }
 
-    pub fn load_from_path(path: impl Into<PathBuf>) -> Result<Self, CalibrationError> {
+    pub fn load_from_path(path: impl Into<PathBuf>) -> Result<Self, ConfigError> {
         let path = path.into();
-        let content = std::fs::read_to_string(&path).map_err(|source| CalibrationError::Io {
+        let content = std::fs::read_to_string(&path).map_err(|source| ConfigError::Io {
             path: path.display().to_string(),
             source,
         })?;
