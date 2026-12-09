@@ -415,6 +415,50 @@ fn more_cameras_than_the_packed_layout_is_rejected() {
     );
 }
 
+#[test]
+fn mismatched_camera_image_sizes_are_rejected() {
+    let (vertices, indices, _) = triangle_scene([1.0, 0.0, 0.0, 0.0], 1);
+    let images = vec![
+        image::RgbaImage::from_pixel(64, 48, image::Rgba([40, 20, 200, 255])),
+        image::RgbaImage::from_pixel(32, 24, image::Rgba([10, 200, 30, 255])),
+    ];
+    let _gpu = gpu_lock();
+    // The size check lives in the camera-array upload, so reaching it needs a device;
+    // skip like the render cases above instead of reporting NoAdapter.
+    if matches!(
+        Gpu::headless(&vertices, &indices, &[]),
+        Err(RenderError::NoAdapter)
+    ) {
+        eprintln!("skipping offscreen check: no wgpu adapter available");
+        return;
+    }
+    let err = render_all_views(
+        &vertices,
+        &indices,
+        &images,
+        &[top_down_view()],
+        WIDTH,
+        HEIGHT,
+    )
+    .expect_err("different image sizes must be rejected");
+    match err {
+        RenderError::ImageSizeMismatch {
+            index,
+            width,
+            height,
+            expected_width,
+            expected_height,
+        } => {
+            assert_eq!(1, index);
+            assert_eq!(32, width);
+            assert_eq!(24, height);
+            assert_eq!(64, expected_width);
+            assert_eq!(48, expected_height);
+        }
+        other => panic!("unexpected error: {other}"),
+    }
+}
+
 /// Layer `layer` as a colour key: the red channel is a 7-texel-wide band
 /// (`32 * x/7`), the green channel identifies the layer. Sampling a different
 /// uv slot or a different array layer therefore changes the pixel.

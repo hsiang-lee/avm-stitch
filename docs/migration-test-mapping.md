@@ -26,7 +26,7 @@ source count above is the one this document uses.
 
 | C++ file | cases | ported | exempt | removed | deferred |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `tests/bowl_model/test_blend_weights.cpp` | 18 | 18 | 0 | 0 | 0 |
+| `tests/bowl_model/test_blend_weights.cpp` | 18 | 17 | 0 | 1 | 0 |
 | `tests/bowl_model/test_bowl_model.cpp` | 34 | 34 | 0 | 0 | 0 |
 | `tests/bowl_model/test_bowl_params.cpp` | 20 | 19 | 1 | 0 | 0 |
 | `tests/camera_model/test_camera.cpp` | 3 | 2 | 0 | 1 | 0 |
@@ -42,7 +42,7 @@ source count above is the one this document uses.
 | `tests/render/test_osg_view_renderer.cpp` | 18 | 15 | 3 | 0 | 0 |
 | `tests/render/test_stitch_scene.cpp` | 15 | 11 | 4 | 0 | 0 |
 | `tests/render/test_egl_headless_context.cpp` | 4 | 0 | 4 | 0 | 0 |
-| **total** | **210** | **173** | **12** | **25** | **0** |
+| **total** | **210** | **172** | **12** | **26** | **0** |
 
 Self-check: `210 == ported + exempt + removed + deferred` and every `ported` counterpart
 name resolves in `cargo test -- --list` (the check is repeated in
@@ -64,7 +64,7 @@ the commit report).
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_blend_weights.cpp` | `DefaultPole_BehaviorUnchanged` | `src/bowl/blend.rs::default_pole_matches_explicit_zero_pole` | ported |
+| `test_blend_weights.cpp` | `DefaultPole_BehaviorUnchanged` | — | removed |
 | `test_blend_weights.cpp` | `NonDefaultPole_ShiftsOrigin` | `src/bowl/blend.rs::non_default_pole_shifts_the_origin` | ported |
 | `test_blend_weights.cpp` | `N4Standard_Front` | `src/bowl/blend.rs::four_standard_cameras_select_the_front_camera` | ported |
 | `test_blend_weights.cpp` | `N4Standard_Rear` | `src/bowl/blend.rs::four_standard_cameras_select_the_rear_camera` | ported |
@@ -82,6 +82,12 @@ the commit report).
 | `test_blend_weights.cpp` | `NormalizeWeights_ZeroBlendWeightsFallBackToEdgeFactors` | `src/bowl/blend.rs::normalize_weights_falls_back_to_edge_factors_when_blend_is_zero` | ported |
 | `test_blend_weights.cpp` | `NormalizeWeights_GatedCamera_DropsItsShare` | `src/bowl/blend.rs::normalize_weights_drops_a_gated_camera_share` | ported |
 | `test_blend_weights.cpp` | `NormalizeWeights_NoVisibleCamera_LeavesWeightsUntouched` | `src/bowl/blend.rs::normalize_weights_leaves_output_untouched_without_visible_camera` | ported |
+
+`DefaultPole_BehaviorUnchanged` (formerly
+`default_pole_matches_explicit_zero_pole`) is `removed`: its target,
+`with_default_pole`, was deleted with the test-only accessors, so the assertion
+became tautological (both sides were
+`BlendWeightsCalculator::new(&cams, [0.0, 0.0])`).
 
 ## `tests/bowl_model/test_bowl_model.cpp`
 
@@ -205,7 +211,7 @@ the commit report).
 | `test_kb_camera_model.cpp` | `BatchMatchesSingleCalls` | `src/camera/model/kb.rs::kb_batch_matches_single_calls_and_rejects_length_mismatch` | ported |
 | `test_kb_camera_model.cpp` | `KbExplicitRadius_ForwardedToFisheyeCircle` | `src/camera/model/kb.rs::kb_explicit_fisheye_radius_is_forwarded_to_the_gate` | ported |
 | `test_kb_camera_model.cpp` | `KbZeroRadius_AutoInscribedCircle` | `src/camera/model/kb.rs::kb_zero_radius_uses_the_auto_inscribed_circle` | ported |
-| `test_kb_camera_model.cpp` | `Model_MatchesHandFormulaBitExact` | `src/camera/model/kb.rs::gating_matches_hand_formula_bit_exact_for_model_and_camera` | ported |
+| `test_kb_camera_model.cpp` | `Model_MatchesHandFormulaBitExact` | `src/camera/model/kb.rs::gating_matches_hand_formula_bit_exact` | ported |
 
 ## `tests/camera_model/test_lut_camera_model.cpp`
 
@@ -249,9 +255,10 @@ the commit report).
 
 ## `tests/core/test_stitch_engine.cpp`
 
-The engine facade was removed; its 22 cases are covered by
-`tests/render/offscreen.rs` and `tests/render/parity.rs`, which render the same
-four views through the offscreen path.
+The engine facade was removed, so its 22 cases are `removed` rather than
+ported; the four-view render they exercised is covered end-to-end by
+`tests/render/offscreen.rs` and `tests/render/parity.rs` through the offscreen
+path.
 
 ## `tests/depth/test_ground_depth.cpp`
 

@@ -77,6 +77,7 @@ src/config.rs            calibration JSON loader
 src/test_support.rs     helpers for the in-crate tests   #[cfg(test)]
 src/render/              wgpu render path                 #[cfg(feature = "render")]
 examples/avm_viewer.rs   interactive window (winit)        required-features = ["render"]
+examples/avm_offscreen.rs offscreen PNG render            required-features = ["render"]
 tests/render.rs          render tests, one module per file under tests/render/
 tests/*.rs               single-module suite (dependency_contract)
 tests/fixtures/parity/   reference images for the parity test
@@ -217,8 +218,8 @@ location 7   vec4  weights1 = (w4, w5, w6, w7)
 ```
 
 - **Shader** (`shader.wgsl`): the fragment shader unrolls all 8 cameras explicitly to avoid dynamic sampler-array indexing. Each camera contributes `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k` when `num_cameras > k && w_k > 0.001`.
-- **`SceneData`** converts a `BowlModel` into vertices, indices and the N camera images; the images become the N layers of a texture array.
-- **`GpuSceneRenderer`** builds the pipeline (color-format parameterised), the camera array, the vertex/index buffers and records one pass per view-projection matrix. Depth is `Depth32Float`, compare `Less`.
+- **`BowlModel::vertex_buffer()` / `index_buffer()`** produce the packed vertex and index buffers; those two plus the N camera images are the three inputs to `Gpu`/`Scene`, and the images become the N layers of a texture array.
+- **`Gpu` / `Scene`** build the pipeline (color-format parameterised), the camera array, the vertex/index buffers and record one pass per view-projection matrix. Depth is `Depth32Float`, compare `Less`.
 - **`render_all_views` / `render_all_views_with`** create the adapter, render every view offscreen, and read each frame back as RGBA8 with `TextureReadback`. Without an adapter they return `RenderError::NoAdapter` instead of panicking.
 - View poses and clip planes come from `BowlParams`: `default_view_poses()`, `home_view_pose()`, `clip_planes_for(max_eye_to_target)`. Default view names are `3d_front`, `3d_rear`, `3d_left`, `3d_right`.
 - The scene is drawn with the background colour `BACKGROUND_CLEAR` = RGB(30, 36, 50).
@@ -251,11 +252,16 @@ cargo test --no-default-features
 
 # interactive viewer: needs a display (X11 or Wayland)
 cargo run --example avm_viewer -- examples/data_4
+
+# offscreen PNG: no display needed
+cargo run --example avm_offscreen -- examples/data_8 out/avm.png
 ```
 
 The `avm_viewer` example opens a 1280×720 window showing the home view of the same scene; left drag rotates, right drag zooms (dolly), middle drag pans, and the wheel zooms.
 
 The window stays open until you close it. Without a display the viewer exits non-zero with an explicit message.
+
+The `avm_offscreen` example renders the home view at 1280×720 to `out/avm.png` (or the path given as the second argument) and opens no window.
 
 ## 10. Verification and parity
 

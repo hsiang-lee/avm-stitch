@@ -49,6 +49,7 @@ pub enum FrameDrawn {
 }
 
 impl Gpu {
+    /// `images.len()` must match the number of cameras baked into `vertices`: extra layers carry zero weights and are dropped, missing layers sample as 0, and either mismatch yields an incomplete frame without an error.
     pub fn headless(
         vertices: &[PackedVertex],
         indices: &[u32],
@@ -71,6 +72,8 @@ impl Gpu {
     /// The adapter is picked against the surface it has to present to: on a
     /// hybrid-graphics machine the wrong adapter can leave the surface without
     /// a usable format.
+    ///
+    /// `images.len()` must match the number of cameras baked into `vertices`: extra layers carry zero weights and are dropped, missing layers sample as 0, and either mismatch yields an incomplete frame without an error.
     pub fn for_window(
         target: impl Into<wgpu::SurfaceTarget<'static>>,
         size: (u32, u32),

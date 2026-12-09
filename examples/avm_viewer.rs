@@ -27,8 +27,8 @@ enum ViewerError {
 }
 
 /// Logical size of the interactive window before the window manager resizes it.
-pub const WINDOW_WIDTH: u32 = 1280;
-pub const WINDOW_HEIGHT: u32 = 720;
+const WINDOW_WIDTH: u32 = 1280;
+const WINDOW_HEIGHT: u32 = 720;
 /// A wheel line is treated as this many pixels of vertical drag.
 const WHEEL_LINE_PIXELS: f64 = 50.0;
 const CLEAR: wgpu::Color = wgpu::Color {
@@ -45,7 +45,7 @@ struct InitialScene {
     images: Vec<image::RgbaImage>,
 }
 
-pub struct WindowApp {
+struct WindowApp {
     pending: Option<InitialScene>,
     controller: OrbitController,
     window: Option<Arc<Window>>,
@@ -54,7 +54,7 @@ pub struct WindowApp {
 }
 
 impl WindowApp {
-    pub fn new(
+    fn new(
         model: &BowlModel,
         images: Vec<image::RgbaImage>,
         controller: OrbitController,

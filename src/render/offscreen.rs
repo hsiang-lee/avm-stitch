@@ -6,6 +6,8 @@ use crate::bowl::PackedVertex;
 ///
 /// Returns [`RenderError::NoAdapter`] (never panics) when no GPU adapter is
 /// available.
+///
+/// `images.len()` must match the number of cameras baked into `vertices`: extra layers carry zero weights and are dropped, missing layers sample as 0, and either mismatch yields an incomplete frame without an error.
 pub fn render_all_views(
     vertices: &[PackedVertex],
     indices: &[u32],
@@ -27,6 +29,8 @@ pub fn render_all_views(
 
 /// Render every view offscreen and return one RGBA8 frame per view, clearing to
 /// `clear_color` (linear RGBA in `[0, 1]`, matching `wgpu::Color`).
+///
+/// `images.len()` must match the number of cameras baked into `vertices`: extra layers carry zero weights and are dropped, missing layers sample as 0, and either mismatch yields an incomplete frame without an error.
 pub fn render_all_views_with(
     vertices: &[PackedVertex],
     indices: &[u32],
