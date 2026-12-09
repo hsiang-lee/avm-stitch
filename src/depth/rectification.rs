@@ -207,7 +207,7 @@ pub fn rectified_direction(
 }
 
 pub fn phi_deg(dir_c: Vector3<f64>) -> f64 {
-    let mut phi = dir_c[2].atan2(dir_c[1]) * 180.0 / std::f64::consts::PI;
+    let mut phi = dir_c[2].atan2(dir_c[1]) * (180.0 / std::f64::consts::PI);
     if phi <= -180.0 {
         phi += 360.0;
     }

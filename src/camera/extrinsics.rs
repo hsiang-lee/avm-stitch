@@ -66,7 +66,7 @@ impl CameraExtrinsics {
     /// Azimuth of the camera forward axis in the world XY plane, `[0, 360)`.
     pub fn azimuth_deg(&self) -> f64 {
         let axis = self.rotate_camera_to_world(Vector3::new(0.0, 0.0, 1.0));
-        let deg = axis[1].atan2(axis[0]) * 180.0 / std::f64::consts::PI;
+        let deg = axis[1].atan2(axis[0]) * (180.0 / std::f64::consts::PI);
         if deg < 0.0 {
             deg + 360.0
         } else {
