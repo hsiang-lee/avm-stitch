@@ -12,13 +12,15 @@ pub mod window_app;
 
 pub use controller::{OrbitCamera, OrbitController};
 pub use error::RenderError;
+#[cfg(feature = "viewer")]
+pub use error::ViewerError;
 pub use gpu::{FrameRequest, Gpu, SHADER_SOURCE};
 pub use offscreen::{render_all_views, render_all_views_with};
 pub use vertex::{
     PackedVertex, VertexAttributes, NUM_UV_SLOTS, NUM_WEIGHT_SLOTS, PACKED_VERTEX_SIZE,
 };
 #[cfg(feature = "viewer")]
-pub use window_app::{ViewerError, WindowApp, WINDOW_HEIGHT, WINDOW_WIDTH};
+pub use window_app::{WindowApp, WINDOW_HEIGHT, WINDOW_WIDTH};
 
 /// VCS (z-up) -> render basis (y-up): `(x, y, z) -> (x, z, -y)`.
 pub fn to_render_basis(p: [f64; 3]) -> [f64; 3] {

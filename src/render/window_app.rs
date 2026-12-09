@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
 use crate::render::gpu::{FrameDrawn, Gpu};
-use crate::render::{PackedVertex, RenderError, BACKGROUND_CLEAR};
-use thiserror::Error;
+use crate::render::{PackedVertex, ViewerError, BACKGROUND_CLEAR};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -22,18 +21,6 @@ const CLEAR: wgpu::Color = wgpu::Color {
     b: BACKGROUND_CLEAR[2],
     a: BACKGROUND_CLEAR[3],
 };
-
-#[derive(Debug, Error)]
-pub enum ViewerError {
-    #[error("no display available for the interactive window: {0}")]
-    NoDisplay(String),
-    #[error("the window system event loop failed: {0}")]
-    EventLoop(String),
-    #[error("failed to create the window: {0}")]
-    Window(String),
-    #[error(transparent)]
-    Render(#[from] RenderError),
-}
 
 pub struct WindowApp {
     /// CPU-side copies, dropped as soon as they are uploaded.
