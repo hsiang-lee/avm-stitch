@@ -8,7 +8,7 @@ use crate::render::{
 };
 use thiserror::Error;
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
+use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
@@ -127,23 +127,6 @@ fn set_button(buttons: &mut DragButtons, button: MouseButton, pressed: bool) {
     }
 }
 
-struct RenderState {
-    window: Arc<Window>,
-    gpu: Gpu,
-}
-
-impl RenderState {
-    /// Applies a new surface size: `resize_surface` owns the configuration and
-    /// the depth target, so both follow it in one place.
-    fn resize(&mut self, size: PhysicalSize<u32>) {
-        if size.width == 0 || size.height == 0 {
-            return;
-        }
-        self.gpu.resize_surface(size.width, size.height);
-        self.window.request_redraw();
-    }
-}
-
 pub struct WindowApp {
     // `run_app` needs `&mut self` while holding the loop, so `run` moves the
     // loop out once instead of lending it out of a field.
@@ -153,7 +136,8 @@ pub struct WindowApp {
     scene: Option<(Vec<PackedVertex>, Vec<u32>)>,
     images: Option<Vec<image::RgbaImage>>,
     controller: OrbitController,
-    state: Option<RenderState>,
+    window: Option<Arc<Window>>,
+    gpu: Option<Gpu>,
     last_cursor: Option<(f64, f64)>,
     buttons: DragButtons,
     error: Option<ViewerError>,
@@ -180,7 +164,8 @@ impl WindowApp {
             scene: Some((vertices, indices)),
             images: Some(images),
             controller,
-            state: None,
+            window: None,
+            gpu: None,
             last_cursor: None,
             buttons: DragButtons::default(),
             error: None,
@@ -219,7 +204,10 @@ impl WindowApp {
         }
     }
 
-    fn create_state(&mut self, event_loop: &ActiveEventLoop) -> Result<RenderState, ViewerError> {
+    fn open_window(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+    ) -> Result<(Arc<Window>, Gpu), ViewerError> {
         let (vertices, indices) = self.scene.take().ok_or_else(|| {
             ViewerError::EventLoop("the scene was already uploaded".into())
         })?;
@@ -243,44 +231,43 @@ impl WindowApp {
         let height = size.height.max(1);
         let gpu = Gpu::for_window(window.clone(), width, height, self.screenshot.is_some())?
             .with_scene(&vertices, &indices, &images)?;
-        Ok(RenderState { window, gpu })
+        Ok((window, gpu))
     }
 
-    fn render_frame(
-        &self,
-        state: &RenderState,
-        screenshot: Option<&Path>,
-    ) -> Result<FrameOutcome, ViewerError> {
-        let frame = match state.gpu.acquire()? {
+    fn render_frame(&self, screenshot: Option<&Path>) -> Result<FrameOutcome, ViewerError> {
+        let (Some(window), Some(gpu)) = (self.window.as_ref(), self.gpu.as_ref()) else {
+            return Ok(FrameOutcome::skipped());
+        };
+        let frame = match gpu.acquire()? {
             FrameRequest::Ready(frame) => frame,
             FrameRequest::Retry => {
-                state.window.request_redraw();
+                window.request_redraw();
                 return Ok(FrameOutcome::skipped());
             }
             FrameRequest::Idle => return Ok(FrameOutcome::skipped()),
         };
-        let size = state.window.inner_size();
+        let size = window.inner_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = state.gpu.encoder("avm-window-encoder");
+        let mut encoder = gpu.encoder("avm-window-encoder");
         let aspect = width as f32 / height as f32;
-        state.gpu.render(
+        gpu.render(
             &mut encoder,
             RenderTarget {
                 color: &view,
-                depth: state.gpu.depth_attachment(),
+                depth: gpu.depth_attachment(),
             },
             &self.controller.view_spec(aspect),
             CLEAR,
         )?;
-        state.gpu.submit(encoder);
+        gpu.submit(encoder);
         if let Some(path) = screenshot {
-            self.capture_surface(state, &frame.texture, width, height, path)?;
+            self.capture_surface(&frame.texture, path)?;
         }
-        state.gpu.present(frame);
+        gpu.present(frame);
         Ok(FrameOutcome::presented(screenshot.is_some()))
     }
 
@@ -288,17 +275,20 @@ impl WindowApp {
     /// nothing to the file the caller asked for.
     fn capture_surface(
         &self,
-        state: &RenderState,
         texture: &wgpu::Texture,
-        width: u32,
-        height: u32,
         path: &Path,
     ) -> Result<(), ViewerError> {
-        let readback = state.gpu.readback(width, height);
-        let mut encoder = state.gpu.encoder("avm-screenshot-encoder");
+        let (Some(window), Some(gpu)) = (self.window.as_ref(), self.gpu.as_ref()) else {
+            return Ok(());
+        };
+        let size = window.inner_size();
+        let width = size.width.max(1);
+        let height = size.height.max(1);
+        let readback = gpu.readback(width, height);
+        let mut encoder = gpu.encoder("avm-screenshot-encoder");
         readback.copy_from_texture(&mut encoder, texture);
-        state.gpu.submit(encoder);
-        let rgba = readback.read_opaque(state.gpu.format())?;
+        gpu.submit(encoder);
+        let rgba = readback.read_opaque(gpu.format())?;
 
         let image = image::RgbaImage::from_raw(width, height, rgba)
             .ok_or_else(|| ViewerError::Screenshot("frame buffer size does not match".into()))?;
@@ -319,7 +309,7 @@ impl WindowApp {
         }
     }
 
-    fn handle_cursor_moved(&mut self, state: &mut RenderState, position: PhysicalPosition<f64>) {
+    fn handle_cursor_moved(&mut self, position: PhysicalPosition<f64>) {
         let now = (position.x, position.y);
         let delta = self
             .last_cursor
@@ -331,38 +321,49 @@ impl WindowApp {
         let Some(mode) = self.buttons.mode() else {
             return;
         };
+        let Some(window) = self.window.clone() else {
+            return;
+        };
         self.controller
-            .drag(mode, dx, dy, state.window.inner_size().height.max(1));
-        state.window.request_redraw();
+            .drag(mode, dx, dy, window.inner_size().height.max(1));
+        window.request_redraw();
     }
 
-    fn handle_mouse_wheel(&mut self, state: &mut RenderState, delta: MouseScrollDelta) {
+    fn handle_mouse_wheel(&mut self, delta: MouseScrollDelta) {
         let dy = match delta {
             MouseScrollDelta::LineDelta(_, y) => f64::from(y) * WHEEL_LINE_PIXELS,
             MouseScrollDelta::PixelDelta(position) => position.y,
         };
         self.controller.zoom(dy);
-        state.window.request_redraw();
+        if let Some(window) = self.window.as_ref() {
+            window.request_redraw();
+        }
     }
 
-    fn handle_redraw(&mut self, event_loop: &ActiveEventLoop, state: &mut RenderState) {
+    fn handle_redraw(&mut self, event_loop: &ActiveEventLoop) {
         let screenshot = if self.screenshot_taken {
             None
         } else {
             self.screenshot.as_deref()
         };
-        match self.render_frame(state, screenshot) {
+        let outcome = self.render_frame(screenshot);
+        match outcome {
             Ok(outcome) => {
                 self.screenshot_taken |= outcome.screenshot;
                 if outcome.presented {
-                    let size = state.window.inner_size();
-                    self.presented_size = Some((size.width.max(1), size.height.max(1)));
+                    if let Some(size) = self.window.as_ref().map(|window| window.inner_size()) {
+                        self.presented_size = Some((size.width.max(1), size.height.max(1)));
+                    }
                 }
                 let (drawn, step) = next_step(outcome, self.frames_drawn, self.frames);
                 self.frames_drawn = drawn;
                 match step {
                     FrameStep::Exit => event_loop.exit(),
-                    FrameStep::Redraw => state.window.request_redraw(),
+                    FrameStep::Redraw => {
+                        if let Some(window) = self.window.as_ref() {
+                            window.request_redraw();
+                        }
+                    }
                     FrameStep::Idle => {}
                 }
             }
@@ -376,13 +377,14 @@ impl WindowApp {
 
 impl ApplicationHandler for WindowApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.state.is_some() {
+        if self.window.is_some() {
             return;
         }
-        match self.create_state(event_loop) {
-            Ok(state) => {
-                state.window.request_redraw();
-                self.state = Some(state);
+        match self.open_window(event_loop) {
+            Ok((window, gpu)) => {
+                window.request_redraw();
+                self.window = Some(window);
+                self.gpu = Some(gpu);
             }
             Err(error) => {
                 self.error = Some(error);
@@ -397,29 +399,30 @@ impl ApplicationHandler for WindowApp {
         window_id: WindowId,
         event: WindowEvent,
     ) {
-        let Some(mut state) = self.state.take() else {
+        let Some(window) = self.window.clone() else {
             return;
         };
-        if window_id != state.window.id() {
-            self.state = Some(state);
+        if window_id != window.id() {
             return;
         }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => state.resize(size),
+            WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
+                if let Some(gpu) = self.gpu.as_mut() {
+                    gpu.resize_surface(size.width, size.height);
+                }
+                window.request_redraw();
+            }
             WindowEvent::MouseInput {
                 state: button_state,
                 button,
                 ..
             } => self.handle_mouse_input(button_state, button),
-            WindowEvent::CursorMoved { position, .. } => {
-                self.handle_cursor_moved(&mut state, position)
-            }
-            WindowEvent::MouseWheel { delta, .. } => self.handle_mouse_wheel(&mut state, delta),
-            WindowEvent::RedrawRequested => self.handle_redraw(event_loop, &mut state),
+            WindowEvent::CursorMoved { position, .. } => self.handle_cursor_moved(position),
+            WindowEvent::MouseWheel { delta, .. } => self.handle_mouse_wheel(delta),
+            WindowEvent::RedrawRequested => self.handle_redraw(event_loop),
             _ => {}
         }
-        self.state = Some(state);
     }
 }
 
