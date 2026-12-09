@@ -65,9 +65,9 @@ was left alone, and the condition that should trigger the work.
   `tests/render/offscreen.rs` (`to_render_basis`, default-view and
   clip construction).
 - **Why deferred**: the helpers were written per binary while the tests lived in
-  five crates. `tests/common/mod.rs` can now be included from every test binary,
-  but moving them changes three suites at once and B5 was a pure move; the
-  duplication is stable and cheap in the meantime.
+  five crates. `src/test_support.rs` is crate-internal (`#[cfg(test)]`), so the
+  remaining `tests/` binaries cannot share it; the duplication is stable and
+  cheap in the meantime.
 - **When to handle**: when a helper changes twice, or a third consumer appears.
 
 ## `naga` is a `render` dependency but only the tests use it

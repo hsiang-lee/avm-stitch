@@ -73,16 +73,14 @@ src/camera/              相机模型、外参
 src/bowl/                碗几何与融合权重
 src/depth/               球面校正与地面深度
 src/config.rs            标定 JSON 加载
+src/test_support.rs     内联测试共用的 helper          #[cfg(test)]
 src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
 src/render/window_app.rs 交互窗口                          #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
-tests/bowl.rs            碗测试，tests/bowl/ 下每个文件一个模块
-tests/camera.rs          相机测试，tests/camera/ 下每个文件一个模块
 tests/depth.rs           深度测试，tests/depth/ 下每个文件一个模块
 tests/render.rs          渲染测试，tests/render/ 下每个文件一个模块
 tests/*.rs               单模块测试（config、
                          dependency_contract）
-tests/common/            分组测试共用的 helper
 tests/fixtures/parity/   对拍参考图
 ```
 

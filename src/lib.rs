@@ -4,6 +4,9 @@
 //! or OS dependency. The `render` feature adds the wgpu offscreen path and the
 //! `viewer` feature adds the interactive window on top of it.
 
+#[cfg(test)]
+mod test_support;
+
 pub mod bowl;
 pub mod camera;
 pub mod config;

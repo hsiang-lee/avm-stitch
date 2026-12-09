@@ -64,175 +64,175 @@ the commit report).
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_blend_weights.cpp` | `DefaultPole_BehaviorUnchanged` | `tests/bowl/blend_weights.rs::default_pole_matches_explicit_zero_pole` | ported |
-| `test_blend_weights.cpp` | `NonDefaultPole_ShiftsOrigin` | `tests/bowl/blend_weights.rs::non_default_pole_shifts_the_origin` | ported |
-| `test_blend_weights.cpp` | `N4Standard_Front` | `tests/bowl/blend_weights.rs::four_standard_cameras_select_the_front_camera` | ported |
-| `test_blend_weights.cpp` | `N4Standard_Rear` | `tests/bowl/blend_weights.rs::four_standard_cameras_select_the_rear_camera` | ported |
-| `test_blend_weights.cpp` | `N4Standard_BlendBandWidth` | `tests/bowl/blend_weights.rs::four_camera_blend_half_angle_is_13_degrees` | ported |
-| `test_blend_weights.cpp` | `N4_BlendZone` | `tests/bowl/blend_weights.rs::four_camera_diagonal_blends_two_cameras_to_one` | ported |
-| `test_blend_weights.cpp` | `N4_CosSmoothAtBoundary` | `tests/bowl/blend_weights.rs::four_camera_cosine_smoothstep_is_half_half_on_the_boundary` | ported |
-| `test_blend_weights.cpp` | `N4_OutsideBlendBand` | `tests/bowl/blend_weights.rs::four_camera_point_outside_the_blend_band_has_a_single_owner` | ported |
-| `test_blend_weights.cpp` | `N8_BlendHalfAngle` | `tests/bowl/blend_weights.rs::eight_camera_blend_half_angle_is_6_5_degrees` | ported |
-| `test_blend_weights.cpp` | `N8_WeightsSumToOne` | `tests/bowl/blend_weights.rs::eight_camera_weights_sum_to_one_everywhere` | ported |
-| `test_blend_weights.cpp` | `N3_ArbitrarySpacing` | `tests/bowl/blend_weights.rs::three_camera_arbitrary_spacing_weights_sum_to_one` | ported |
-| `test_blend_weights.cpp` | `AllWeightsNonNegative` | `tests/bowl/blend_weights.rs::all_weights_are_non_negative` | ported |
-| `test_blend_weights.cpp` | `N1_SingleCamera` | `tests/bowl/blend_weights.rs::single_camera_always_has_full_weight` | ported |
-| `test_blend_weights.cpp` | `EmptyCameras_ReturnsEmpty` | `tests/bowl/blend_weights.rs::empty_camera_list_returns_empty_weights` | ported |
-| `test_blend_weights.cpp` | `NormalizeWeights_ScalesBlendWeightsByEdgeFactor` | `tests/bowl/blend_weights.rs::normalize_weights_scales_blend_weights_by_edge_factor` | ported |
-| `test_blend_weights.cpp` | `NormalizeWeights_ZeroBlendWeightsFallBackToEdgeFactors` | `tests/bowl/blend_weights.rs::normalize_weights_falls_back_to_edge_factors_when_blend_is_zero` | ported |
-| `test_blend_weights.cpp` | `NormalizeWeights_GatedCamera_DropsItsShare` | `tests/bowl/blend_weights.rs::normalize_weights_drops_a_gated_camera_share` | ported |
-| `test_blend_weights.cpp` | `NormalizeWeights_NoVisibleCamera_LeavesWeightsUntouched` | `tests/bowl/blend_weights.rs::normalize_weights_leaves_output_untouched_without_visible_camera` | ported |
+| `test_blend_weights.cpp` | `DefaultPole_BehaviorUnchanged` | `src/bowl/blend.rs::default_pole_matches_explicit_zero_pole` | ported |
+| `test_blend_weights.cpp` | `NonDefaultPole_ShiftsOrigin` | `src/bowl/blend.rs::non_default_pole_shifts_the_origin` | ported |
+| `test_blend_weights.cpp` | `N4Standard_Front` | `src/bowl/blend.rs::four_standard_cameras_select_the_front_camera` | ported |
+| `test_blend_weights.cpp` | `N4Standard_Rear` | `src/bowl/blend.rs::four_standard_cameras_select_the_rear_camera` | ported |
+| `test_blend_weights.cpp` | `N4Standard_BlendBandWidth` | `src/bowl/blend.rs::four_camera_blend_half_angle_is_13_degrees` | ported |
+| `test_blend_weights.cpp` | `N4_BlendZone` | `src/bowl/blend.rs::four_camera_diagonal_blends_two_cameras_to_one` | ported |
+| `test_blend_weights.cpp` | `N4_CosSmoothAtBoundary` | `src/bowl/blend.rs::four_camera_cosine_smoothstep_is_half_half_on_the_boundary` | ported |
+| `test_blend_weights.cpp` | `N4_OutsideBlendBand` | `src/bowl/blend.rs::four_camera_point_outside_the_blend_band_has_a_single_owner` | ported |
+| `test_blend_weights.cpp` | `N8_BlendHalfAngle` | `src/bowl/blend.rs::eight_camera_blend_half_angle_is_6_5_degrees` | ported |
+| `test_blend_weights.cpp` | `N8_WeightsSumToOne` | `src/bowl/blend.rs::eight_camera_weights_sum_to_one_everywhere` | ported |
+| `test_blend_weights.cpp` | `N3_ArbitrarySpacing` | `src/bowl/blend.rs::three_camera_arbitrary_spacing_weights_sum_to_one` | ported |
+| `test_blend_weights.cpp` | `AllWeightsNonNegative` | `src/bowl/blend.rs::all_weights_are_non_negative` | ported |
+| `test_blend_weights.cpp` | `N1_SingleCamera` | `src/bowl/blend.rs::single_camera_always_has_full_weight` | ported |
+| `test_blend_weights.cpp` | `EmptyCameras_ReturnsEmpty` | `src/bowl/blend.rs::empty_camera_list_returns_empty_weights` | ported |
+| `test_blend_weights.cpp` | `NormalizeWeights_ScalesBlendWeightsByEdgeFactor` | `src/bowl/blend.rs::normalize_weights_scales_blend_weights_by_edge_factor` | ported |
+| `test_blend_weights.cpp` | `NormalizeWeights_ZeroBlendWeightsFallBackToEdgeFactors` | `src/bowl/blend.rs::normalize_weights_falls_back_to_edge_factors_when_blend_is_zero` | ported |
+| `test_blend_weights.cpp` | `NormalizeWeights_GatedCamera_DropsItsShare` | `src/bowl/blend.rs::normalize_weights_drops_a_gated_camera_share` | ported |
+| `test_blend_weights.cpp` | `NormalizeWeights_NoVisibleCamera_LeavesWeightsUntouched` | `src/bowl/blend.rs::normalize_weights_leaves_output_untouched_without_visible_camera` | ported |
 
 ## `tests/bowl_model/test_bowl_model.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_bowl_model.cpp` | `CarCenter_FlatRegionCenteredAtCarCenter` | `tests/bowl/bowl_model.rs::car_center_flat_region_is_centred_at_the_car_center` | ported |
-| `test_bowl_model.cpp` | `CarCenter_GridExtentSymmetricAboutCarCenter` | `tests/bowl/bowl_model.rs::car_center_grid_extent_is_symmetric_about_the_car_center` | ported |
-| `test_bowl_model.cpp` | `CarCenter_DefaultUnchanged` | `tests/bowl/bowl_model.rs::car_center_default_is_unchanged` | ported |
-| `test_bowl_model.cpp` | `ReturnsNonEmptyMesh` | `tests/bowl/bowl_model.rs::returns_a_non_empty_mesh` | ported |
-| `test_bowl_model.cpp` | `GridSizeMatchesParams` | `tests/bowl/bowl_model.rs::grid_size_matches_params` | ported |
-| `test_bowl_model.cpp` | `VerticesInXyBounds` | `tests/bowl/bowl_model.rs::vertices_stay_inside_the_xy_bounds` | ported |
-| `test_bowl_model.cpp` | `VerticesZInRange` | `tests/bowl/bowl_model.rs::vertices_z_stay_within_max_height` | ported |
-| `test_bowl_model.cpp` | `FlatCenterRegion` | `tests/bowl/bowl_model.rs::flat_center_region_has_zero_height` | ported |
-| `test_bowl_model.cpp` | `EdgesMonotonic` | `tests/bowl/bowl_model.rs::height_is_monotonic_in_the_distance_from_the_platform` | ported |
-| `test_bowl_model.cpp` | `NormalsAreUnitLength` | `tests/bowl/bowl_model.rs::normals_are_unit_length` | ported |
-| `test_bowl_model.cpp` | `FlatCenterNormalsUpward` | `tests/bowl/bowl_model.rs::flat_center_normals_point_upward` | ported |
-| `test_bowl_model.cpp` | `TrianglesHaveValidIndices` | `tests/bowl/bowl_model.rs::triangles_have_valid_indices` | ported |
-| `test_bowl_model.cpp` | `DifferentCarSizeChangesFlatRegion` | `tests/bowl/bowl_model.rs::different_car_size_changes_the_flat_region` | ported |
-| `test_bowl_model.cpp` | `MinimalParams_OneCellMesh` | `tests/bowl/bowl_model.rs::minimal_params_still_build_a_one_cell_mesh` | ported |
-| `test_bowl_model.cpp` | `BakeVertices_OneBakedPerMeshVertex` | `tests/bowl/bowl_model.rs::bake_produces_one_baked_vertex_per_mesh_vertex` | ported |
-| `test_bowl_model.cpp` | `SingleCamera_UVMatchesProjection` | `tests/bowl/bowl_model.rs::single_camera_uv_matches_the_projection` | ported |
-| `test_bowl_model.cpp` | `BakedSlots_MatchCameraCount/N4` | `tests/bowl/bowl_model.rs::baked_slots_match_camera_count_for_4_6_and_8` | ported |
-| `test_bowl_model.cpp` | `BakedSlots_MatchCameraCount/N6` | `tests/bowl/bowl_model.rs::baked_slots_match_camera_count_for_4_6_and_8` | ported |
-| `test_bowl_model.cpp` | `BakedSlots_MatchCameraCount/N8` | `tests/bowl/bowl_model.rs::baked_slots_match_camera_count_for_4_6_and_8` | ported |
-| `test_bowl_model.cpp` | `BakedVertex_SizedByCameraCount` | `tests/bowl/bowl_model.rs::baked_vertex_is_sized_by_the_camera_count` | ported |
-| `test_bowl_model.cpp` | `N4_WeightsSumToOne_WhenVisible` | `tests/bowl/bowl_model.rs::four_camera_weights_sum_to_one_when_visible` | ported |
-| `test_bowl_model.cpp` | `N4_UVInNormalizedRange` | `tests/bowl/bowl_model.rs::four_camera_uvs_stay_in_the_normalized_range` | ported |
-| `test_bowl_model.cpp` | `N4_InvisibleCameraHasZeroWeight` | `tests/bowl/bowl_model.rs::four_camera_invisible_pair_has_zero_weight` | ported |
-| `test_bowl_model.cpp` | `N4_AllVerticesHaveAtLeastOneVisible` | `tests/bowl/bowl_model.rs::four_camera_bake_has_both_visible_and_invisible_vertices` | ported |
-| `test_bowl_model.cpp` | `PointInRectButOutsideFisheyeCircle_Invisible` | `tests/bowl/bowl_model.rs::point_in_rect_but_outside_the_fisheye_circle_is_invisible` | ported |
-| `test_bowl_model.cpp` | `AllInvisible_WeightsStayZero_HasVisibleVerticesFalse` | `tests/bowl/bowl_model.rs::all_invisible_vertices_keep_zero_weight_and_report_no_visibility` | ported |
-| `test_bowl_model.cpp` | `SingleCamera_VisibleVerticesNormalizeToWeightOne` | `tests/bowl/bowl_model.rs::single_camera_visible_vertices_normalize_to_weight_one` | ported |
-| `test_bowl_model.cpp` | `EdgeGate_UnsafeCameraZero_SafeCameraGetsFullWeight` | `tests/bowl/bowl_model.rs::edge_gate_unsafe_camera_is_dropped_while_safe_camera_gets_full_weight` | ported |
-| `test_bowl_model.cpp` | `CarCenter_ShiftsBlendWeightDistribution` | `tests/bowl/bowl_model.rs::car_center_shifts_the_blend_weight_distribution` | ported |
-| `test_bowl_model.cpp` | `HasVisibleVertices_TrueWhenRimVisible` | `tests/bowl/bowl_model.rs::has_visible_vertices_is_true_when_the_rim_is_visible` | ported |
-| `test_bowl_model.cpp` | `D3_FallbackNormalization_OwnerInvisibleNeighborVisible` | `tests/bowl/bowl_model.rs::fallback_normalization_gives_weight_to_a_visible_neighbour_only` | ported |
-| `test_bowl_model.cpp` | `BelowCameraVertexStillGetsWeight` | `tests/bowl/bowl_model.rs::vertex_below_the_camera_still_gets_weight` | ported |
-| `test_bowl_model.cpp` | `EdgeGate_AllCamerasUnsafe_ZeroWeight` | `tests/bowl/bowl_model.rs::edge_gate_zeroes_weight_when_all_cameras_are_unsafe` | ported |
-| `test_bowl_model.cpp` | `LutCamera_BakesVisibleUv` | `tests/bowl/bowl_model.rs::lut_camera_bakes_visible_uv` | ported |
+| `test_bowl_model.cpp` | `CarCenter_FlatRegionCenteredAtCarCenter` | `src/bowl/model.rs::car_center_flat_region_is_centred_at_the_car_center` | ported |
+| `test_bowl_model.cpp` | `CarCenter_GridExtentSymmetricAboutCarCenter` | `src/bowl/model.rs::car_center_grid_extent_is_symmetric_about_the_car_center` | ported |
+| `test_bowl_model.cpp` | `CarCenter_DefaultUnchanged` | `src/bowl/model.rs::car_center_default_is_unchanged` | ported |
+| `test_bowl_model.cpp` | `ReturnsNonEmptyMesh` | `src/bowl/model.rs::returns_a_non_empty_mesh` | ported |
+| `test_bowl_model.cpp` | `GridSizeMatchesParams` | `src/bowl/model.rs::grid_size_matches_params` | ported |
+| `test_bowl_model.cpp` | `VerticesInXyBounds` | `src/bowl/model.rs::vertices_stay_inside_the_xy_bounds` | ported |
+| `test_bowl_model.cpp` | `VerticesZInRange` | `src/bowl/model.rs::vertices_z_stay_within_max_height` | ported |
+| `test_bowl_model.cpp` | `FlatCenterRegion` | `src/bowl/model.rs::flat_center_region_has_zero_height` | ported |
+| `test_bowl_model.cpp` | `EdgesMonotonic` | `src/bowl/model.rs::height_is_monotonic_in_the_distance_from_the_platform` | ported |
+| `test_bowl_model.cpp` | `NormalsAreUnitLength` | `src/bowl/model.rs::normals_are_unit_length` | ported |
+| `test_bowl_model.cpp` | `FlatCenterNormalsUpward` | `src/bowl/model.rs::flat_center_normals_point_upward` | ported |
+| `test_bowl_model.cpp` | `TrianglesHaveValidIndices` | `src/bowl/model.rs::triangles_have_valid_indices` | ported |
+| `test_bowl_model.cpp` | `DifferentCarSizeChangesFlatRegion` | `src/bowl/model.rs::different_car_size_changes_the_flat_region` | ported |
+| `test_bowl_model.cpp` | `MinimalParams_OneCellMesh` | `src/bowl/model.rs::minimal_params_still_build_a_one_cell_mesh` | ported |
+| `test_bowl_model.cpp` | `BakeVertices_OneBakedPerMeshVertex` | `src/bowl/model.rs::bake_produces_one_baked_vertex_per_mesh_vertex` | ported |
+| `test_bowl_model.cpp` | `SingleCamera_UVMatchesProjection` | `src/bowl/model.rs::single_camera_uv_matches_the_projection` | ported |
+| `test_bowl_model.cpp` | `BakedSlots_MatchCameraCount/N4` | `src/bowl/model.rs::baked_slots_match_camera_count_for_4_6_and_8` | ported |
+| `test_bowl_model.cpp` | `BakedSlots_MatchCameraCount/N6` | `src/bowl/model.rs::baked_slots_match_camera_count_for_4_6_and_8` | ported |
+| `test_bowl_model.cpp` | `BakedSlots_MatchCameraCount/N8` | `src/bowl/model.rs::baked_slots_match_camera_count_for_4_6_and_8` | ported |
+| `test_bowl_model.cpp` | `BakedVertex_SizedByCameraCount` | `src/bowl/model.rs::baked_vertex_is_sized_by_the_camera_count` | ported |
+| `test_bowl_model.cpp` | `N4_WeightsSumToOne_WhenVisible` | `src/bowl/model.rs::four_camera_weights_sum_to_one_when_visible` | ported |
+| `test_bowl_model.cpp` | `N4_UVInNormalizedRange` | `src/bowl/model.rs::four_camera_uvs_stay_in_the_normalized_range` | ported |
+| `test_bowl_model.cpp` | `N4_InvisibleCameraHasZeroWeight` | `src/bowl/model.rs::four_camera_invisible_pair_has_zero_weight` | ported |
+| `test_bowl_model.cpp` | `N4_AllVerticesHaveAtLeastOneVisible` | `src/bowl/model.rs::four_camera_bake_has_both_visible_and_invisible_vertices` | ported |
+| `test_bowl_model.cpp` | `PointInRectButOutsideFisheyeCircle_Invisible` | `src/bowl/model.rs::point_in_rect_but_outside_the_fisheye_circle_is_invisible` | ported |
+| `test_bowl_model.cpp` | `AllInvisible_WeightsStayZero_HasVisibleVerticesFalse` | `src/bowl/model.rs::all_invisible_vertices_keep_zero_weight_and_report_no_visibility` | ported |
+| `test_bowl_model.cpp` | `SingleCamera_VisibleVerticesNormalizeToWeightOne` | `src/bowl/model.rs::single_camera_visible_vertices_normalize_to_weight_one` | ported |
+| `test_bowl_model.cpp` | `EdgeGate_UnsafeCameraZero_SafeCameraGetsFullWeight` | `src/bowl/model.rs::edge_gate_unsafe_camera_is_dropped_while_safe_camera_gets_full_weight` | ported |
+| `test_bowl_model.cpp` | `CarCenter_ShiftsBlendWeightDistribution` | `src/bowl/model.rs::car_center_shifts_the_blend_weight_distribution` | ported |
+| `test_bowl_model.cpp` | `HasVisibleVertices_TrueWhenRimVisible` | `src/bowl/model.rs::has_visible_vertices_is_true_when_the_rim_is_visible` | ported |
+| `test_bowl_model.cpp` | `D3_FallbackNormalization_OwnerInvisibleNeighborVisible` | `src/bowl/model.rs::fallback_normalization_gives_weight_to_a_visible_neighbour_only` | ported |
+| `test_bowl_model.cpp` | `BelowCameraVertexStillGetsWeight` | `src/bowl/model.rs::vertex_below_the_camera_still_gets_weight` | ported |
+| `test_bowl_model.cpp` | `EdgeGate_AllCamerasUnsafe_ZeroWeight` | `src/bowl/model.rs::edge_gate_zeroes_weight_when_all_cameras_are_unsafe` | ported |
+| `test_bowl_model.cpp` | `LutCamera_BakesVisibleUv` | `src/bowl/model.rs::lut_camera_bakes_visible_uv` | ported |
 
 ## `tests/bowl_model/test_bowl_params.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_bowl_params.cpp` | `AccessorsRoundTrip` | `tests/bowl/bowl_params.rs::accessors_round_trip` | ported |
-| `test_bowl_params.cpp` | `FlatRegionHalfExtents` | `tests/bowl/bowl_params.rs::flat_region_half_extents_are_car_plus_platform` | ported |
-| `test_bowl_params.cpp` | `RdMatchesHandComputed` | `tests/bowl/bowl_params.rs::distance_from_flat_platform_matches_hand_computation` | ported |
-| `test_bowl_params.cpp` | `BowlZValues` | `tests/bowl/bowl_params.rs::bowl_height_uses_the_power_law` | ported |
-| `test_bowl_params.cpp` | `GridSegments` | `tests/bowl/bowl_params.rs::grid_segments_rounds_the_radius_over_the_step` | ported |
-| `test_bowl_params.cpp` | `FullCtorOverrideKeepsOriginalIntact` | `tests/bowl/bowl_params.rs::full_constructor_override_keeps_the_original_intact` | ported |
-| `test_bowl_params.cpp` | `ForCarSizeScaling` | `tests/bowl/bowl_params.rs::for_car_size_scales_lengths_linearly_and_slope_inversely` | ported |
-| `test_bowl_params.cpp` | `GenerateBlockBoatMesh_MeshStructure` | `tests/bowl/bowl_params.rs::block_boat_mesh_structure_is_consistent` | ported |
-| `test_bowl_params.cpp` | `GenerateBlockBoatMesh_CircleClip` | `tests/bowl/bowl_params.rs::block_boat_mesh_clips_to_the_outer_radius` | ported |
-| `test_bowl_params.cpp` | `GenerateBlockBoatMesh_MatchesBowlModelConstructorPath` | `tests/bowl/bowl_params.rs::block_boat_mesh_matches_the_bowl_model_constructor_path` | ported |
+| `test_bowl_params.cpp` | `AccessorsRoundTrip` | `src/bowl/params.rs::accessors_round_trip` | ported |
+| `test_bowl_params.cpp` | `FlatRegionHalfExtents` | `src/bowl/params.rs::flat_region_half_extents_are_car_plus_platform` | ported |
+| `test_bowl_params.cpp` | `RdMatchesHandComputed` | `src/bowl/params.rs::distance_from_flat_platform_matches_hand_computation` | ported |
+| `test_bowl_params.cpp` | `BowlZValues` | `src/bowl/params.rs::bowl_height_uses_the_power_law` | ported |
+| `test_bowl_params.cpp` | `GridSegments` | `src/bowl/params.rs::grid_segments_rounds_the_radius_over_the_step` | ported |
+| `test_bowl_params.cpp` | `FullCtorOverrideKeepsOriginalIntact` | `src/bowl/params.rs::full_constructor_override_keeps_the_original_intact` | ported |
+| `test_bowl_params.cpp` | `ForCarSizeScaling` | `src/bowl/params.rs::for_car_size_scales_lengths_linearly_and_slope_inversely` | ported |
+| `test_bowl_params.cpp` | `GenerateBlockBoatMesh_MeshStructure` | `src/bowl/params.rs::block_boat_mesh_structure_is_consistent` | ported |
+| `test_bowl_params.cpp` | `GenerateBlockBoatMesh_CircleClip` | `src/bowl/params.rs::block_boat_mesh_clips_to_the_outer_radius` | ported |
+| `test_bowl_params.cpp` | `GenerateBlockBoatMesh_MatchesBowlModelConstructorPath` | `src/bowl/params.rs::block_boat_mesh_matches_the_bowl_model_constructor_path` | ported |
 | `test_bowl_params.cpp` | `CarScale_MatchesCalibratedValues` | ② 与 `car_anchor_is_exact_regression_to_old_default` 等价重复：同一组常量，后者用 `assert_eq!` 更严格 | exempt |
-| `test_bowl_params.cpp` | `CarAnchor_ExactRegressionToOldDefault` | `tests/bowl/bowl_params.rs::car_anchor_is_exact_regression_to_old_default` | ported |
-| `test_bowl_params.cpp` | `LinearSimilarity_DoublingLengthDoublesAllLengths` | `tests/bowl/bowl_params.rs::linear_similarity_doubling_length_doubles_all_lengths` | ported |
-| `test_bowl_params.cpp` | `SelfSimilarity_OpeningRatioConstantAcrossScales` | `tests/bowl/bowl_params.rs::self_similarity_opening_ratio_is_constant_across_scales` | ported |
-| `test_bowl_params.cpp` | `IsotropicRimHeight_LongitudinalVsLateral` | `tests/bowl/bowl_params.rs::isotropic_rim_height_stays_within_15_percent` | ported |
-| `test_bowl_params.cpp` | `ShipScale_CoversCameras` | `tests/bowl/bowl_params.rs::ship_scale_covers_the_camera_ring` | ported |
-| `test_bowl_params.cpp` | `ShipScale_All8CamerasSeeBowlWithWeight` | `tests/bowl/bowl_params.rs::ship_scale_all_eight_cameras_see_bowl_with_weight` | ported |
-| `test_bowl_params.cpp` | `GridTopology_Constant126x126AcrossScales` | `tests/bowl/bowl_params.rs::grid_topology_stays_126_by_126_across_scales` | ported |
-| `test_bowl_params.cpp` | `DefaultCarCenter_BackwardCompatVertexCount` | `tests/bowl/bowl_params.rs::default_params_bake_a_single_vertex_and_no_triangles` | ported |
-| `test_bowl_params.cpp` | `ComputeRd_CarCenterShiftsFlatRegion` | `tests/bowl/bowl_params.rs::car_center_shifts_the_flat_region` | ported |
+| `test_bowl_params.cpp` | `CarAnchor_ExactRegressionToOldDefault` | `src/bowl/params.rs::car_anchor_is_exact_regression_to_old_default` | ported |
+| `test_bowl_params.cpp` | `LinearSimilarity_DoublingLengthDoublesAllLengths` | `src/bowl/params.rs::linear_similarity_doubling_length_doubles_all_lengths` | ported |
+| `test_bowl_params.cpp` | `SelfSimilarity_OpeningRatioConstantAcrossScales` | `src/bowl/params.rs::self_similarity_opening_ratio_is_constant_across_scales` | ported |
+| `test_bowl_params.cpp` | `IsotropicRimHeight_LongitudinalVsLateral` | `src/bowl/params.rs::isotropic_rim_height_stays_within_15_percent` | ported |
+| `test_bowl_params.cpp` | `ShipScale_CoversCameras` | `src/bowl/params.rs::ship_scale_covers_the_camera_ring` | ported |
+| `test_bowl_params.cpp` | `ShipScale_All8CamerasSeeBowlWithWeight` | `src/bowl/params.rs::ship_scale_all_eight_cameras_see_bowl_with_weight` | ported |
+| `test_bowl_params.cpp` | `GridTopology_Constant126x126AcrossScales` | `src/bowl/params.rs::grid_topology_stays_126_by_126_across_scales` | ported |
+| `test_bowl_params.cpp` | `DefaultCarCenter_BackwardCompatVertexCount` | `src/bowl/params.rs::default_params_bake_a_single_vertex_and_no_triangles` | ported |
+| `test_bowl_params.cpp` | `ComputeRd_CarCenterShiftsFlatRegion` | `src/bowl/params.rs::car_center_shifts_the_flat_region` | ported |
 
 ## `tests/camera_model/test_camera.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_camera.cpp` | `DefaultIsInvalid` | `tests/camera/camera.rs::default_camera_is_invalid` | removed |
-| `test_camera.cpp` | `ConstructedIsValidAndDelegates` | `tests/camera/camera.rs::constructed_camera_delegates_dimensions` | ported |
-| `test_camera.cpp` | `MovePreservesValidity` | `tests/camera/camera.rs::moved_camera_preserves_name_and_dimensions` | ported |
+| `test_camera.cpp` | `DefaultIsInvalid` | `src/camera/camera.rs::default_camera_is_invalid` | removed |
+| `test_camera.cpp` | `ConstructedIsValidAndDelegates` | `src/camera/camera.rs::constructed_camera_delegates_dimensions` | ported |
+| `test_camera.cpp` | `MovePreservesValidity` | `src/camera/camera.rs::moved_camera_preserves_name_and_dimensions` | ported |
 
 ## `tests/camera_model/test_camera_extrinsics.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_camera_extrinsics.cpp` | `ToCamera_MatchesHandComputedRtPmT` | `tests/camera/camera_extrinsics.rs::to_camera_matches_hand_computed_rt_p_minus_t` | ported |
-| `test_camera_extrinsics.cpp` | `ToWorldRoundTripsToCamera` | `tests/camera/camera_extrinsics.rs::to_world_round_trips_to_camera` | ported |
-| `test_camera_extrinsics.cpp` | `ToWorld_MatchesHandComputedRPtT` | `tests/camera/camera_extrinsics.rs::to_world_matches_hand_computed_r_p_plus_t` | ported |
-| `test_camera_extrinsics.cpp` | `RotateWorldToCamera_MatchesHandComputedRtV` | `tests/camera/camera_extrinsics.rs::rotate_world_to_camera_matches_hand_computed_rt_v` | ported |
-| `test_camera_extrinsics.cpp` | `RotateCameraToWorld_MatchesHandComputedRv` | `tests/camera/camera_extrinsics.rs::rotate_camera_to_world_matches_hand_computed_r_v` | ported |
-| `test_camera_extrinsics.cpp` | `Position_MatchesTVector` | `tests/camera/camera_extrinsics.rs::position_matches_translation_vector` | ported |
-| `test_camera_extrinsics.cpp` | `DefaultConstructor_IsIdentity` | `tests/camera/camera_extrinsics.rs::default_constructor_is_identity` | ported |
-| `test_camera_extrinsics.cpp` | `RelativeRotationFrom_MatchesHandComputedRbTRa` | `tests/camera/camera_extrinsics.rs::relative_rotation_from_matches_hand_computed_rb_t_ra` | ported |
-| `test_camera_extrinsics.cpp` | `AzimuthDeg_IdentityAxisIsZero` | `tests/camera/camera_extrinsics.rs::azimuth_deg_of_identity_axis_is_zero` | ported |
-| `test_camera_extrinsics.cpp` | `AzimuthDeg_ForwardAlongWorldYIs90` | `tests/camera/camera_extrinsics.rs::azimuth_deg_forward_along_world_y_is_90` | ported |
-| `test_camera_extrinsics.cpp` | `AzimuthDeg_ForwardAlongWorld45Deg` | `tests/camera/camera_extrinsics.rs::azimuth_deg_forward_along_world_45_deg` | ported |
-| `test_camera_extrinsics.cpp` | `ToCamera_OfOtherPosition_MatchesHandComputedTAb` | `tests/camera/camera_extrinsics.rs::to_camera_of_other_position_matches_hand_computed_ta_minus_tb` | ported |
+| `test_camera_extrinsics.cpp` | `ToCamera_MatchesHandComputedRtPmT` | `src/camera/extrinsics.rs::to_camera_matches_hand_computed_rt_p_minus_t` | ported |
+| `test_camera_extrinsics.cpp` | `ToWorldRoundTripsToCamera` | `src/camera/extrinsics.rs::to_world_round_trips_to_camera` | ported |
+| `test_camera_extrinsics.cpp` | `ToWorld_MatchesHandComputedRPtT` | `src/camera/extrinsics.rs::to_world_matches_hand_computed_r_p_plus_t` | ported |
+| `test_camera_extrinsics.cpp` | `RotateWorldToCamera_MatchesHandComputedRtV` | `src/camera/extrinsics.rs::rotate_world_to_camera_matches_hand_computed_rt_v` | ported |
+| `test_camera_extrinsics.cpp` | `RotateCameraToWorld_MatchesHandComputedRv` | `src/camera/extrinsics.rs::rotate_camera_to_world_matches_hand_computed_r_v` | ported |
+| `test_camera_extrinsics.cpp` | `Position_MatchesTVector` | `src/camera/extrinsics.rs::position_matches_translation_vector` | ported |
+| `test_camera_extrinsics.cpp` | `DefaultConstructor_IsIdentity` | `src/camera/extrinsics.rs::default_constructor_is_identity` | ported |
+| `test_camera_extrinsics.cpp` | `RelativeRotationFrom_MatchesHandComputedRbTRa` | `src/camera/extrinsics.rs::relative_rotation_from_matches_hand_computed_rb_t_ra` | ported |
+| `test_camera_extrinsics.cpp` | `AzimuthDeg_IdentityAxisIsZero` | `src/camera/extrinsics.rs::azimuth_deg_of_identity_axis_is_zero` | ported |
+| `test_camera_extrinsics.cpp` | `AzimuthDeg_ForwardAlongWorldYIs90` | `src/camera/extrinsics.rs::azimuth_deg_forward_along_world_y_is_90` | ported |
+| `test_camera_extrinsics.cpp` | `AzimuthDeg_ForwardAlongWorld45Deg` | `src/camera/extrinsics.rs::azimuth_deg_forward_along_world_45_deg` | ported |
+| `test_camera_extrinsics.cpp` | `ToCamera_OfOtherPosition_MatchesHandComputedTAb` | `src/camera/extrinsics.rs::to_camera_of_other_position_matches_hand_computed_ta_minus_tb` | ported |
 
 ## `tests/camera_model/test_camera_model.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_camera_model.cpp` | `Kb_ReturnsModel` | `tests/camera/camera_model_factory.rs::kb_returns_model_with_image_dimensions` | ported |
-| `test_camera_model.cpp` | `UnknownModel_Throws` | `tests/camera/camera_model_factory.rs::unknown_model_is_rejected_and_named` | ported |
-| `test_camera_model.cpp` | `VariantMismatch_Throws` | `tests/camera/camera_model_factory.rs::variant_mismatch_is_rejected_and_names_requested_model` | ported |
-| `test_camera_model.cpp` | `NonPositiveSize_Throws` | `tests/camera/camera_model_factory.rs::non_positive_size_is_rejected_and_mentions_width` | ported |
+| `test_camera_model.cpp` | `Kb_ReturnsModel` | `src/camera/model/mod.rs::kb_returns_model_with_image_dimensions` | ported |
+| `test_camera_model.cpp` | `UnknownModel_Throws` | `src/camera/model/mod.rs::unknown_model_is_rejected_and_named` | ported |
+| `test_camera_model.cpp` | `VariantMismatch_Throws` | `src/camera/model/mod.rs::variant_mismatch_is_rejected_and_names_requested_model` | ported |
+| `test_camera_model.cpp` | `NonPositiveSize_Throws` | `src/camera/model/mod.rs::non_positive_size_is_rejected_and_mentions_width` | ported |
 
 ## `tests/camera_model/test_kb_camera_model.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_kb_camera_model.cpp` | `IdentityCamera_Center` | `tests/camera/kb_camera_model.rs::identity_camera_projects_axis_point_to_principal_point` | ported |
-| `test_kb_camera_model.cpp` | `IdentityCamera_OffCenter` | `tests/camera/kb_camera_model.rs::identity_camera_projects_off_center_point_with_equidistant_radius` | ported |
-| `test_kb_camera_model.cpp` | `WithRotation` | `tests/camera/kb_camera_model.rs::rotated_camera_projects_axis_point_off_center` | ported |
-| `test_kb_camera_model.cpp` | `WithTranslation` | `tests/camera/kb_camera_model.rs::translated_camera_projects_point_at_camera_origin_to_center` | ported |
-| `test_kb_camera_model.cpp` | `MatchesOpenCV` | `tests/camera/kb_camera_model.rs::matches_opencv_fisheye_reference` | ported |
-| `test_kb_camera_model.cpp` | `PointAtCameraZ` | `tests/camera/kb_camera_model.rs::point_at_camera_z_axis_projects_to_center` | ported |
-| `test_kb_camera_model.cpp` | `LargeDistortionK1` | `tests/camera/kb_camera_model.rs::large_distortion_k1_follows_the_theta_polynomial` | ported |
-| `test_kb_camera_model.cpp` | `PointBehindCamera_ReturnsValidUV` | `tests/camera/kb_camera_model.rs::point_behind_camera_still_returns_finite_uv` | ported |
-| `test_kb_camera_model.cpp` | `DegenerateBranch_OnAxis` | `tests/camera/kb_camera_model.rs::kb_snaps_degenerate_rxy_to_principal_point` | ported |
-| `test_kb_camera_model.cpp` | `InsideFisheyeCircle_OnBoundary` | `tests/camera/kb_camera_model.rs::inside_fisheye_circle_uses_inclusive_auto_radius` | ported |
-| `test_kb_camera_model.cpp` | `EdgeFeather_NearEdge_HardGate_Zero` | `tests/camera/kb_camera_model.rs::edge_feather_hard_gate_excludes_the_rim_band` | ported |
-| `test_kb_camera_model.cpp` | `EdgeFeather_ZeroFeatherWidth` | `tests/camera/kb_camera_model.rs::edge_feather_non_positive_width_disables_the_gate` | ported |
-| `test_kb_camera_model.cpp` | `OnAxis_MatchesLegacy` | `tests/camera/kb_camera_model.rs::kb_factory_batch_projects_axis_point_exactly` | ported |
-| `test_kb_camera_model.cpp` | `OffAxisZeroK_MatchesLegacy` | `tests/camera/kb_camera_model.rs::kb_factory_batch_projects_off_axis_point_without_distortion` | ported |
-| `test_kb_camera_model.cpp` | `WithDistortion_MatchesLegacy` | `tests/camera/kb_camera_model.rs::kb_batch_matches_single_point_projection_with_distortion` | ported |
-| `test_kb_camera_model.cpp` | `RXYBelowEps_SnapsToPrincipalPoint` | `tests/camera/kb_camera_model.rs::kb_snaps_degenerate_rxy_to_principal_point` | ported |
-| `test_kb_camera_model.cpp` | `OutsideImageRectangle_Invalid` | `tests/camera/kb_camera_model.rs::kb_point_outside_image_rectangle_is_invalid` | ported |
-| `test_kb_camera_model.cpp` | `BatchMatchesSingleCalls` | `tests/camera/kb_camera_model.rs::kb_batch_matches_single_calls_and_rejects_length_mismatch` | ported |
-| `test_kb_camera_model.cpp` | `KbExplicitRadius_ForwardedToFisheyeCircle` | `tests/camera/kb_camera_model.rs::kb_explicit_fisheye_radius_is_forwarded_to_the_gate` | ported |
-| `test_kb_camera_model.cpp` | `KbZeroRadius_AutoInscribedCircle` | `tests/camera/kb_camera_model.rs::kb_zero_radius_uses_the_auto_inscribed_circle` | ported |
-| `test_kb_camera_model.cpp` | `Model_MatchesHandFormulaBitExact` | `tests/camera/kb_camera_model.rs::gating_matches_hand_formula_bit_exact_for_model_and_camera` | ported |
+| `test_kb_camera_model.cpp` | `IdentityCamera_Center` | `src/camera/model/kb.rs::identity_camera_projects_axis_point_to_principal_point` | ported |
+| `test_kb_camera_model.cpp` | `IdentityCamera_OffCenter` | `src/camera/model/kb.rs::identity_camera_projects_off_center_point_with_equidistant_radius` | ported |
+| `test_kb_camera_model.cpp` | `WithRotation` | `src/camera/model/kb.rs::rotated_camera_projects_axis_point_off_center` | ported |
+| `test_kb_camera_model.cpp` | `WithTranslation` | `src/camera/model/kb.rs::translated_camera_projects_point_at_camera_origin_to_center` | ported |
+| `test_kb_camera_model.cpp` | `MatchesOpenCV` | `src/camera/model/kb.rs::matches_opencv_fisheye_reference` | ported |
+| `test_kb_camera_model.cpp` | `PointAtCameraZ` | `src/camera/model/kb.rs::point_at_camera_z_axis_projects_to_center` | ported |
+| `test_kb_camera_model.cpp` | `LargeDistortionK1` | `src/camera/model/kb.rs::large_distortion_k1_follows_the_theta_polynomial` | ported |
+| `test_kb_camera_model.cpp` | `PointBehindCamera_ReturnsValidUV` | `src/camera/model/kb.rs::point_behind_camera_still_returns_finite_uv` | ported |
+| `test_kb_camera_model.cpp` | `DegenerateBranch_OnAxis` | `src/camera/model/kb.rs::kb_snaps_degenerate_rxy_to_principal_point` | ported |
+| `test_kb_camera_model.cpp` | `InsideFisheyeCircle_OnBoundary` | `src/camera/model/kb.rs::inside_fisheye_circle_uses_inclusive_auto_radius` | ported |
+| `test_kb_camera_model.cpp` | `EdgeFeather_NearEdge_HardGate_Zero` | `src/camera/model/kb.rs::edge_feather_hard_gate_excludes_the_rim_band` | ported |
+| `test_kb_camera_model.cpp` | `EdgeFeather_ZeroFeatherWidth` | `src/camera/model/kb.rs::edge_feather_non_positive_width_disables_the_gate` | ported |
+| `test_kb_camera_model.cpp` | `OnAxis_MatchesLegacy` | `src/camera/model/kb.rs::kb_factory_batch_projects_axis_point_exactly` | ported |
+| `test_kb_camera_model.cpp` | `OffAxisZeroK_MatchesLegacy` | `src/camera/model/kb.rs::kb_factory_batch_projects_off_axis_point_without_distortion` | ported |
+| `test_kb_camera_model.cpp` | `WithDistortion_MatchesLegacy` | `src/camera/model/kb.rs::kb_batch_matches_single_point_projection_with_distortion` | ported |
+| `test_kb_camera_model.cpp` | `RXYBelowEps_SnapsToPrincipalPoint` | `src/camera/model/kb.rs::kb_snaps_degenerate_rxy_to_principal_point` | ported |
+| `test_kb_camera_model.cpp` | `OutsideImageRectangle_Invalid` | `src/camera/model/kb.rs::kb_point_outside_image_rectangle_is_invalid` | ported |
+| `test_kb_camera_model.cpp` | `BatchMatchesSingleCalls` | `src/camera/model/kb.rs::kb_batch_matches_single_calls_and_rejects_length_mismatch` | ported |
+| `test_kb_camera_model.cpp` | `KbExplicitRadius_ForwardedToFisheyeCircle` | `src/camera/model/kb.rs::kb_explicit_fisheye_radius_is_forwarded_to_the_gate` | ported |
+| `test_kb_camera_model.cpp` | `KbZeroRadius_AutoInscribedCircle` | `src/camera/model/kb.rs::kb_zero_radius_uses_the_auto_inscribed_circle` | ported |
+| `test_kb_camera_model.cpp` | `Model_MatchesHandFormulaBitExact` | `src/camera/model/kb.rs::gating_matches_hand_formula_bit_exact_for_model_and_camera` | ported |
 
 ## `tests/camera_model/test_lut_camera_model.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_lut_camera_model.cpp` | `AxisPoint_ProjectsToPrincipalPoint` | `tests/camera/lut_camera_model.rs::axis_point_projects_to_principal_point` | ported |
-| `test_lut_camera_model.cpp` | `Theta30_MatchesRendererKernel` | `tests/camera/lut_camera_model.rs::theta_30_lookup_returns_the_table_height_in_pixels` | ported |
-| `test_lut_camera_model.cpp` | `TableEnd_ClampsLikeRenderer` | `tests/camera/lut_camera_model.rs::table_end_clamps_like_the_renderer` | ported |
-| `test_lut_camera_model.cpp` | `InterpolatesBetweenRows` | `tests/camera/lut_camera_model.rs::angles_between_rows_interpolate_linearly` | ported |
-| `test_lut_camera_model.cpp` | `NonAscendingPoints_Throws` | `tests/camera/lut_camera_model.rs::non_ascending_table_is_rejected_and_mentions_ascending` | ported |
-| `test_lut_camera_model.cpp` | `SinglePoint_Throws` | `tests/camera/lut_camera_model.rs::single_point_table_is_rejected` | ported |
-| `test_lut_camera_model.cpp` | `NonPositivePixelSize_Throws` | `tests/camera/lut_camera_model.rs::non_positive_pixel_size_is_rejected` | ported |
-| `test_lut_camera_model.cpp` | `NonPositiveSize_Throws` | `tests/camera/lut_camera_model.rs::non_positive_size_is_rejected_and_mentions_width` | ported |
-| `test_lut_camera_model.cpp` | `BatchMatchesSingle` | `tests/camera/lut_camera_model.rs::batch_projection_matches_single_point_calls` | ported |
-| `test_lut_camera_model.cpp` | `OutsideRectangle_Invalid` | `tests/camera/lut_camera_model.rs::point_outside_image_rectangle_is_invalid` | ported |
+| `test_lut_camera_model.cpp` | `AxisPoint_ProjectsToPrincipalPoint` | `src/camera/model/lut.rs::axis_point_projects_to_principal_point` | ported |
+| `test_lut_camera_model.cpp` | `Theta30_MatchesRendererKernel` | `src/camera/model/lut.rs::theta_30_lookup_returns_the_table_height_in_pixels` | ported |
+| `test_lut_camera_model.cpp` | `TableEnd_ClampsLikeRenderer` | `src/camera/model/lut.rs::table_end_clamps_like_the_renderer` | ported |
+| `test_lut_camera_model.cpp` | `InterpolatesBetweenRows` | `src/camera/model/lut.rs::angles_between_rows_interpolate_linearly` | ported |
+| `test_lut_camera_model.cpp` | `NonAscendingPoints_Throws` | `src/camera/model/lut.rs::non_ascending_table_is_rejected_and_mentions_ascending` | ported |
+| `test_lut_camera_model.cpp` | `SinglePoint_Throws` | `src/camera/model/lut.rs::single_point_table_is_rejected` | ported |
+| `test_lut_camera_model.cpp` | `NonPositivePixelSize_Throws` | `src/camera/model/lut.rs::non_positive_pixel_size_is_rejected` | ported |
+| `test_lut_camera_model.cpp` | `NonPositiveSize_Throws` | `src/camera/model/lut.rs::non_positive_size_is_rejected_and_mentions_width` | ported |
+| `test_lut_camera_model.cpp` | `BatchMatchesSingle` | `src/camera/model/lut.rs::batch_projection_matches_single_point_calls` | ported |
+| `test_lut_camera_model.cpp` | `OutsideRectangle_Invalid` | `src/camera/model/lut.rs::point_outside_image_rectangle_is_invalid` | ported |
 
 ## `tests/camera_model/test_ocam_camera_model.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_ocam_camera_model.cpp` | `AxisPoint_ProjectsToPrincipalPoint` | `tests/camera/ocam_camera_model.rs::axis_point_projects_to_principal_point` | ported |
-| `test_ocam_camera_model.cpp` | `ReferencePoint_MatchesRendererKernel` | `tests/camera/ocam_camera_model.rs::reference_point_matches_the_renderer_kernel` | ported |
-| `test_ocam_camera_model.cpp` | `RoundTrip_ClosesUnder01Px` | `tests/camera/ocam_camera_model.rs::ocam_round_trip_closes_under_0_01_px` | ported |
-| `test_ocam_camera_model.cpp` | `BehindCamera_Invalid` | `tests/camera/ocam_camera_model.rs::behind_camera_is_invalid` | ported |
-| `test_ocam_camera_model.cpp` | `EmptyInvpol_Throws` | `tests/camera/ocam_camera_model.rs::empty_invpol_is_rejected` | ported |
-| `test_ocam_camera_model.cpp` | `NonPositiveSize_Throws` | `tests/camera/ocam_camera_model.rs::non_positive_size_is_rejected_and_mentions_width` | ported |
-| `test_ocam_camera_model.cpp` | `BatchMatchesSingle` | `tests/camera/ocam_camera_model.rs::batch_projection_matches_single_calls_and_rejects_length_mismatch` | ported |
+| `test_ocam_camera_model.cpp` | `AxisPoint_ProjectsToPrincipalPoint` | `src/camera/model/ocam.rs::axis_point_projects_to_principal_point` | ported |
+| `test_ocam_camera_model.cpp` | `ReferencePoint_MatchesRendererKernel` | `src/camera/model/ocam.rs::reference_point_matches_the_renderer_kernel` | ported |
+| `test_ocam_camera_model.cpp` | `RoundTrip_ClosesUnder01Px` | `src/camera/model/ocam.rs::ocam_round_trip_closes_under_0_01_px` | ported |
+| `test_ocam_camera_model.cpp` | `BehindCamera_Invalid` | `src/camera/model/ocam.rs::behind_camera_is_invalid` | ported |
+| `test_ocam_camera_model.cpp` | `EmptyInvpol_Throws` | `src/camera/model/ocam.rs::empty_invpol_is_rejected` | ported |
+| `test_ocam_camera_model.cpp` | `NonPositiveSize_Throws` | `src/camera/model/ocam.rs::non_positive_size_is_rejected_and_mentions_width` | ported |
+| `test_ocam_camera_model.cpp` | `BatchMatchesSingle` | `src/camera/model/ocam.rs::batch_projection_matches_single_calls_and_rejects_length_mismatch` | ported |
 
 ## `tests/common/test_angle_utils.cpp`
 

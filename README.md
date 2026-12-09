@@ -73,16 +73,14 @@ src/camera/              camera models, extrinsics
 src/bowl/                bowl geometry and blend weights
 src/depth/               rectification and ground-plane depth
 src/config.rs            calibration JSON loader
+src/test_support.rs     helpers for the in-crate tests   #[cfg(test)]
 src/render/              wgpu render path                 #[cfg(feature = "render")]
 src/render/window_app.rs interactive window                #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   interactive viewer                required-features = ["viewer"]
-tests/bowl.rs            bowl tests, one module per file under tests/bowl/
-tests/camera.rs          camera tests, one module per file under tests/camera/
 tests/depth.rs           depth tests, one module per file under tests/depth/
 tests/render.rs          render tests, one module per file under tests/render/
 tests/*.rs               single-module suites (config,
                          dependency_contract)
-tests/common/            helpers shared by the grouped suites
 tests/fixtures/parity/   reference images for the parity test
 ```
 
