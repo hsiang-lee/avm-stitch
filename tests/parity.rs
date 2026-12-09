@@ -9,8 +9,7 @@ use std::path::{Path, PathBuf};
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::calibration::Calibration;
 use avm_stitch::render::{
-    load_camera_image, render_all_views_with, PackedVertex, RenderError, ViewSpec,
-    to_render_basis, BACKGROUND_CLEAR,
+    render_all_views_with, OrbitCamera, PackedVertex, RenderError, BACKGROUND_CLEAR,
 };
 
 const WIDTH: u32 = 960;
@@ -33,7 +32,6 @@ fn fixture_dir() -> PathBuf {
 }
 
 fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
-    let basis = |p: [f64; 3]| to_render_basis(p).map(|v| v as f32);
     let calibration = Calibration::load_from_path(data_dir.join("calibration.json"))
         .expect("calibration.json must load");
     let bowl = calibration.bowl_params();
@@ -43,7 +41,12 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
         .cameras
         .iter()
         .map(|camera| {
-            load_camera_image(data_dir.join(camera.image_file()))
+            let path = data_dir.join(camera.image_file());
+            image::open(&path)
+                .map_err(|source| {
+                    format!("failed to load camera image {}: {source}", path.display())
+                })
+                .map(|image| image.to_rgba8())
                 .expect("camera image must load")
         })
         .collect();
@@ -65,18 +68,10 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
     let clip = bowl.clip_planes_for(max_eye);
 
     let names: Vec<String> = poses.iter().map(|pose| pose.name.clone()).collect();
-    let views: Vec<ViewSpec> = poses
+    let views: Vec<[[f32; 4]; 4]> = poses
         .iter()
         .map(|pose| {
-            ViewSpec::look_at(
-                basis(pose.position),
-                basis(pose.target),
-                basis(pose.up),
-                pose.fovy_deg as f32,
-                WIDTH as f32 / HEIGHT as f32,
-                clip.near as f32,
-                clip.far as f32,
-            )
+            OrbitCamera::from_pose(pose, clip).view_projection(WIDTH as f32 / HEIGHT as f32)
         })
         .collect();
 

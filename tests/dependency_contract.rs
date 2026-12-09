@@ -128,7 +128,7 @@ fn default_features_read_both_render_and_window_sources() {
     let _cargo = cargo_lock();
     let sources = compiled_sources("default", &[]);
     assert!(
-        sources.contains("src/render/target.rs") && sources.contains("src/engine.rs"),
+        sources.contains("src/render/offscreen.rs") && sources.contains("src/engine.rs"),
         "the default build must read the render and engine sources:\n{sources}"
     );
     assert!(
@@ -142,7 +142,7 @@ fn render_feature_reads_the_render_sources_but_not_the_window() {
     let _cargo = cargo_lock();
     let sources = compiled_sources("render", &["--no-default-features", "--features", "render"]);
     assert!(
-        sources.contains("src/render/target.rs") && sources.contains("src/engine.rs"),
+        sources.contains("src/render/offscreen.rs") && sources.contains("src/engine.rs"),
         "the render feature must compile the render and engine sources:\n{sources}"
     );
     assert!(
@@ -158,7 +158,7 @@ fn viewer_feature_implies_the_render_sources() {
     // instead of silently shipping a window without a renderer.
     let sources = compiled_sources("viewer", &["--no-default-features", "--features", "viewer"]);
     assert!(
-        sources.contains("src/render/window_app.rs") && sources.contains("src/render/target.rs"),
+        sources.contains("src/render/window_app.rs") && sources.contains("src/render/offscreen.rs"),
         "the viewer feature must pull in the render sources:\n{sources}"
     );
 }

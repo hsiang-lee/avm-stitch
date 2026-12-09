@@ -136,9 +136,9 @@ impl WindowApp {
         };
         let size = window.inner_size();
         let (width, height) = (size.width.max(1), size.height.max(1));
-        let spec = self.controller.view_spec(width as f32 / height as f32);
+        let view = self.controller.view_projection(width as f32 / height as f32);
 
-        match gpu.draw_surface_frame(&spec, CLEAR) {
+        match gpu.draw_surface_frame(&view, CLEAR) {
             Ok(FrameDrawn::Presented) => {}
             Ok(FrameDrawn::Retry) => window.request_redraw(),
             Ok(FrameDrawn::Idle) => {}

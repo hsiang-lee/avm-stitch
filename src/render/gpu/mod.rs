@@ -4,9 +4,6 @@ mod pipeline;
 mod scene;
 
 use crate::render::error::RenderError;
-use crate::render::readback::TextureReadback;
-use crate::render::target::RenderTarget;
-use crate::render::view::ViewSpec;
 
 use scene::Scene;
 
@@ -260,7 +257,7 @@ impl Gpu {
     /// Nothing about the swapchain leaks out.
     pub fn draw_surface_frame(
         &self,
-        view: &ViewSpec,
+        view: &[[f32; 4]; 4],
         clear: wgpu::Color,
     ) -> Result<FrameDrawn, RenderError> {
         let frame = match self.acquire()? {
@@ -274,10 +271,8 @@ impl Gpu {
         let mut encoder = self.encoder("avm-window-encoder");
         self.render(
             &mut encoder,
-            RenderTarget {
-                color: &color,
-                depth: self.depth_attachment(),
-            },
+            &color,
+            self.depth_attachment(),
             view,
             clear,
         )?;
@@ -286,7 +281,7 @@ impl Gpu {
         Ok(FrameDrawn::Presented)
     }
 
-    pub fn readback(&self, width: u32, height: u32) -> TextureReadback {
-        TextureReadback::new(self.device.clone(), width, height)
+    pub(crate) fn device(&self) -> &wgpu::Device {
+        &self.device
     }
 }

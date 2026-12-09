@@ -219,7 +219,7 @@ location 7   vec4  weights1 = (w4, w5, w6, w7)
 
 - **Shader**（`shader.wgsl`）：片元 shader 显式展开 8 路相机，避免动态 sampler 数组下标。当 `num_cameras > k && w_k > 0.001` 时，每路贡献 `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k`。
 - **`SceneData`** 把 `BowlModel` 转成顶点、索引与 N 路相机图像；图像成为纹理数组的 N 个层。
-- **`GpuSceneRenderer`** 负责管线（颜色格式参数化）、相机数组、顶点/索引缓冲，并为每个 `ViewSpec` 录制一次 pass。深度为 `Depth32Float`，比较函数 `Less`。
+- **`GpuSceneRenderer`** 负责管线（颜色格式参数化）、相机数组、顶点/索引缓冲，并为每个视角的投影矩阵录制一次 pass。深度为 `Depth32Float`，比较函数 `Less`。
 - **`render_all_views` / `render_all_views_with`** 创建适配器、离屏渲染每个视角，并用 `TextureReadback` 按 RGBA8 回读。没有适配器时返回 `RenderError::NoAdapter`，不会 panic。
 - 视角与裁剪面来自 `BowlParams`：`default_view_poses()`、`home_view_pose()`、`clip_planes_for(max_eye_to_target)`。默认视角名为 `3d_front`、`3d_rear`、`3d_left`、`3d_right`。
 - 场景以背景色 `BACKGROUND_CLEAR` = RGB(30, 36, 50) 绘制。

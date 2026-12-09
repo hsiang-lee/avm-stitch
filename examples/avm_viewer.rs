@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::calibration::Calibration;
-use avm_stitch::render::{load_camera_image, OrbitController, PackedVertex, WindowApp};
+use avm_stitch::render::{OrbitController, PackedVertex, WindowApp};
 
 const DEFAULT_DATA_DIR: &str = "examples/data_8";
 
@@ -46,7 +46,14 @@ fn run(data_dir: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
     let images = calibration
         .cameras
         .iter()
-        .map(|camera| load_camera_image(data_dir.join(camera.image_file())))
+        .map(|camera| {
+            let path = data_dir.join(camera.image_file());
+            image::open(&path)
+                .map_err(|source| {
+                    format!("failed to load camera image {}: {source}", path.display())
+                })
+                .map(|image| image.to_rgba8())
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let vertices = PackedVertex::vertex_buffer(&model);
     let indices = PackedVertex::index_buffer(&model);

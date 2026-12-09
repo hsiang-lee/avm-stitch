@@ -2,9 +2,7 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
 use crate::render::error::RenderError;
-use crate::render::target::RenderTarget;
 use crate::render::vertex::{PackedVertex, MAX_CAMERAS};
-use crate::render::view::ViewSpec;
 
 use super::{Gpu, CAMERA_FORMAT};
 
@@ -57,19 +55,20 @@ impl Gpu {
         Ok(self)
     }
 
-    pub fn render(
+    pub(crate) fn render(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        target: RenderTarget<'_>,
-        view: &ViewSpec,
+        color: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
+        view_proj: &[[f32; 4]; 4],
         clear: wgpu::Color,
     ) -> Result<(), RenderError> {
         let scene = self.scene.as_ref().ok_or(RenderError::SceneNotPrepared)?;
-        scene.set_view(self, view);
+        scene.set_view(self, view_proj);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("avm-scene-pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: target.color,
+                view: color,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
@@ -78,7 +77,7 @@ impl Gpu {
                 },
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: target.depth,
+                view: depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(1.0),
                     store: wgpu::StoreOp::Store,
@@ -122,9 +121,9 @@ impl Scene {
         })
     }
 
-    fn set_view(&self, gpu: &Gpu, view: &ViewSpec) {
+    fn set_view(&self, gpu: &Gpu, view_proj: &[[f32; 4]; 4]) {
         let uniforms = Uniforms {
-            view_proj: view.view_proj,
+            view_proj: *view_proj,
             num_cameras: self.num_cameras,
             _pad: [0; 3],
         };

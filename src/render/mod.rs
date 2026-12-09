@@ -1,30 +1,29 @@
 //! wgpu render path shared by offscreen rendering and the interactive window.
+//!
+//! The render basis is y-up right-handed with the `(x, z, -y)` axis remap.
 
 pub mod controller;
 mod error;
 mod gpu;
-pub mod image_source;
 mod offscreen;
-mod readback;
-mod target;
 pub mod vertex;
-mod view;
 #[cfg(feature = "viewer")]
 pub mod window_app;
 
-pub use controller::OrbitController;
+pub use controller::{OrbitCamera, OrbitController};
 pub use error::RenderError;
 pub use gpu::{FrameRequest, Gpu, SHADER_SOURCE};
-pub use image_source::{load_camera_image, ImageError};
 pub use offscreen::{render_all_views, render_all_views_with};
-pub use readback::{ReadbackError, TextureReadback};
-pub use target::RenderTarget;
 pub use vertex::{
     PackedVertex, VertexAttributes, NUM_UV_SLOTS, NUM_WEIGHT_SLOTS, PACKED_VERTEX_SIZE,
 };
-pub use view::{to_render_basis, ViewSpec};
 #[cfg(feature = "viewer")]
 pub use window_app::{ViewerError, WindowApp, WINDOW_HEIGHT, WINDOW_WIDTH};
+
+/// VCS (z-up) -> render basis (y-up): `(x, y, z) -> (x, z, -y)`.
+pub fn to_render_basis(p: [f64; 3]) -> [f64; 3] {
+    [p[0], p[2], -p[1]]
+}
 
 /// Background behind the bowl, RGB(30, 36, 50) with an opaque alpha. The parity
 /// fixtures were captured with exactly this value.

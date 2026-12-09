@@ -1,9 +1,9 @@
 //! Trackball-style camera state. Pure math: no winit, no wgpu, no display.
 
-use nalgebra::Vector3;
+use nalgebra::{Matrix4, Point3, Vector3};
 
 use crate::bowl::{BowlParams, ClipPlanes, ViewPose};
-use crate::render::{to_render_basis, ViewSpec};
+use crate::render::to_render_basis;
 
 const ROTATE_DEG_PER_PIXEL: f64 = 0.005 * (180.0 / std::f64::consts::PI);
 const ZOOM_PER_PIXEL: f64 = 0.01;
@@ -61,7 +61,7 @@ pub(crate) enum DragButton {
 }
 
 #[derive(Clone, Debug)]
-struct OrbitCamera {
+pub struct OrbitCamera {
     target: Vector3<f64>,
     distance: f64,
     yaw_deg: f64,
@@ -72,7 +72,7 @@ struct OrbitCamera {
 }
 
 impl OrbitCamera {
-    fn from_pose(pose: &ViewPose, clip: ClipPlanes) -> Self {
+    pub fn from_pose(pose: &ViewPose, clip: ClipPlanes) -> Self {
         let target = Vector3::from(to_render_basis(pose.target));
         let offset = offset_from_pose(pose);
         let distance = offset.norm();
@@ -151,19 +151,30 @@ impl OrbitCamera {
         }
     }
 
-    fn view_spec(&self, aspect: f32) -> ViewSpec {
+    /// Column-major view-projection matrix for the WGSL uniform.
+    pub fn view_projection(&self, aspect: f32) -> [[f32; 4]; 4] {
         let eye = self.eye();
         let target = self.target;
         let up = self.up;
-        ViewSpec::look_at(
-            [eye.x as f32, eye.y as f32, eye.z as f32],
-            [target.x as f32, target.y as f32, target.z as f32],
-            [up.x as f32, up.y as f32, up.z as f32],
+        let view = Matrix4::look_at_rh(
+            &Point3::new(eye.x as f32, eye.y as f32, eye.z as f32),
+            &Point3::new(target.x as f32, target.y as f32, target.z as f32),
+            &Vector3::new(up.x as f32, up.y as f32, up.z as f32),
+        );
+        let view_proj = wgpu_perspective(
             self.fovy_deg as f32,
             aspect,
             self.clip.near as f32,
             self.clip.far as f32,
-        )
+        ) * view;
+
+        let mut columns = [[0.0f32; 4]; 4];
+        for col in 0..4 {
+            for row in 0..4 {
+                columns[col][row] = view_proj[(row, col)];
+            }
+        }
+        columns
     }
 }
 
@@ -233,9 +244,28 @@ impl OrbitController {
         self.camera.zoom(dy);
     }
 
-    pub(crate) fn view_spec(&self, aspect: f32) -> ViewSpec {
-        self.camera.view_spec(aspect)
+    pub(crate) fn view_projection(&self, aspect: f32) -> [[f32; 4]; 4] {
+        self.camera.view_projection(aspect)
     }
+}
+
+/// Right-handed perspective for wgpu clip space (`0 <= z_ndc <= 1`).
+///
+/// `nalgebra::Perspective3` uses the OpenGL convention `-1 <= z_ndc <= 1`, so
+/// its near plane would be clipped away and the depth test would reject most of
+/// the scene. With `w_clip = -z_view`, the wgpu mapping is
+/// `z_clip = far * (z_view + near) / (near - far)` and therefore
+/// `z_ndc = far * (z_view + near) / (z_view * (far - near))`, i.e.
+/// `m22 = far/(near-far)`, `m23 = far*near/(near-far)`, `m32 = -1`.
+fn wgpu_perspective(fov_y_deg: f32, aspect: f32, near: f32, far: f32) -> Matrix4<f32> {
+    let f = 1.0 / (0.5 * fov_y_deg.to_radians()).tan();
+    let mut projection = Matrix4::zeros();
+    projection[(0, 0)] = f / aspect;
+    projection[(1, 1)] = f;
+    projection[(2, 2)] = far / (near - far);
+    projection[(2, 3)] = far * near / (near - far);
+    projection[(3, 2)] = -1.0;
+    projection
 }
 
 #[cfg(test)]
@@ -529,13 +559,13 @@ mod tests {
         );
     }
 
-    /// `view_spec` connects the controller to the projection matrix; without this
-    /// test its fovy, aspect and clip planes could be transposed or swapped.
+    /// `view_projection` connects the camera to the projection matrix; without
+    /// this test its fovy, aspect and clip planes could be transposed or swapped.
     #[test]
-    fn view_spec_pins_fovy_aspect_and_clip_planes() {
+    fn view_projection_pins_fovy_aspect_and_clip_planes() {
         let controller = home_controller();
         let aspect: f64 = 4.0 / 3.0;
-        let view = controller.view_spec(aspect as f32);
+        let view = controller.view_projection(aspect as f32);
 
         let eye = controller.camera.eye();
         let target = controller.camera.target;
@@ -545,7 +575,7 @@ mod tests {
         let right = cross.try_normalize(0.0).unwrap_or(cross);
         let camera_up = right.cross(&forward);
 
-        let center = ndc(&view.view_proj, target);
+        let center = ndc(&view, target);
         assert!(
             center.0.abs() < 1e-5 && center.1.abs() < 1e-5,
             "target must project to the centre, got {center:?}"
@@ -553,21 +583,21 @@ mod tests {
 
         let distance = controller.camera.distance;
         let f = 1.0 / (0.5 * HOME_FOVY_DEG.to_radians()).tan();
-        let up_ndc = ndc(&view.view_proj, target + camera_up);
+        let up_ndc = ndc(&view, target + camera_up);
         assert!(
             (up_ndc.1 - f / distance).abs() < 1e-5,
             "fovy is not {HOME_FOVY_DEG} deg: ndc y = {}",
             up_ndc.1
         );
-        let right_ndc = ndc(&view.view_proj, target + right);
+        let right_ndc = ndc(&view, target + right);
         assert!(
             (right_ndc.0 - (f / aspect) / distance).abs() < 1e-5,
             "aspect is not {aspect}: ndc x = {}",
             right_ndc.0
         );
 
-        let at_near = ndc(&view.view_proj, eye + forward * HOME_NEAR);
-        let at_far = ndc(&view.view_proj, eye + forward * HOME_FAR);
+        let at_near = ndc(&view, eye + forward * HOME_NEAR);
+        let at_far = ndc(&view, eye + forward * HOME_FAR);
         assert!(at_near.2.abs() < 1e-4, "near plane ndc z = {}", at_near.2);
         assert!(
             (at_far.2 - 1.0).abs() < 1e-4,

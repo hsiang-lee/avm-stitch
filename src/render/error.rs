@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::render::readback::ReadbackError;
+use crate::render::offscreen::ReadbackError;
 
 #[derive(Debug, Error)]
 pub enum RenderError {

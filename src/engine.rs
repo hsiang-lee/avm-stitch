@@ -4,7 +4,7 @@
 use crate::bowl::{BowlModel, BowlParams};
 use crate::camera::Camera;
 use crate::render::{
-    render_all_views_with, to_render_basis, PackedVertex, RenderError, ViewSpec, BACKGROUND_CLEAR,
+    render_all_views_with, OrbitCamera, PackedVertex, RenderError, BACKGROUND_CLEAR,
 };
 use image::RgbaImage;
 use thiserror::Error;
@@ -44,7 +44,7 @@ pub enum EngineError {
 /// together so the label list can never drift from the view list.
 struct NamedView {
     name: String,
-    spec: ViewSpec,
+    spec: [[f32; 4]; 4],
 }
 
 struct Configured {
@@ -90,7 +90,6 @@ fn validate(cameras: &[Camera], bowl: &BowlParams) -> Result<(), EngineError> {
 
 fn build_views(bowl: &BowlParams, width: u32, height: u32) -> Vec<NamedView> {
     let poses = bowl.default_view_poses();
-    let basis = |p: [f64; 3]| to_render_basis(p).map(|v| v as f32);
     let max_eye = poses.iter().fold(0.0f64, |max, pose| {
         let d = [
             pose.position[0] - pose.target[0],
@@ -105,15 +104,7 @@ fn build_views(bowl: &BowlParams, width: u32, height: u32) -> Vec<NamedView> {
         .iter()
         .map(|pose| NamedView {
             name: pose.name.clone(),
-            spec: ViewSpec::look_at(
-                basis(pose.position),
-                basis(pose.target),
-                basis(pose.up),
-                pose.fovy_deg as f32,
-                aspect,
-                clip.near as f32,
-                clip.far as f32,
-            ),
+            spec: OrbitCamera::from_pose(pose, clip).view_projection(aspect),
         })
         .collect()
 }
@@ -166,7 +157,7 @@ impl StitchEngine {
         }
 
         let (width, height) = configured.output;
-        let specs: Vec<ViewSpec> = configured.views.iter().map(|view| view.spec).collect();
+        let specs: Vec<[[f32; 4]; 4]> = configured.views.iter().map(|view| view.spec).collect();
         let frames = render_all_views_with(
             &configured.vertices,
             &configured.indices,

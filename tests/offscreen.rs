@@ -3,11 +3,13 @@
 //! use a screen-covering triangle so the assertion isolates the shader weight
 //! gate; the bowl case uses cameras that actually look at the bowl.
 
-use avm_stitch::bowl::{BowlModel, BowlParams};
+use avm_stitch::bowl::{BowlModel, BowlParams, ClipPlanes, ViewPose};
 use avm_stitch::camera::{make_camera_model, Camera, CameraExtrinsics, CameraModelParams, KbParams};
 use avm_stitch::{Matrix3, Vector3};
 use avm_stitch::render::vertex::{PackedVertex, MAX_CAMERAS};
-use avm_stitch::render::{render_all_views, render_all_views_with, Gpu, RenderError, to_render_basis, ViewSpec};
+use avm_stitch::render::{
+    render_all_views, render_all_views_with, Gpu, OrbitCamera, RenderError,
+};
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
@@ -18,6 +20,26 @@ static GPU_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn gpu_lock() -> std::sync::MutexGuard<'static, ()> {
     GPU_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// A pose in the calibration basis (z-up), like every `ViewPose`.
+fn view_projection(
+    position: [f64; 3],
+    target: [f64; 3],
+    up: [f64; 3],
+    fovy_deg: f64,
+    aspect: f32,
+    near: f64,
+    far: f64,
+) -> [[f32; 4]; 4] {
+    let pose = ViewPose {
+        name: String::new(),
+        position,
+        target,
+        up,
+        fovy_deg,
+    };
+    OrbitCamera::from_pose(&pose, ClipPlanes { near, far }).view_projection(aspect)
 }
 
 /// Camera basis columns are `(right, down, forward)`, in that order.
@@ -109,11 +131,11 @@ fn triangle_scene(
 }
 
 /// A view whose near plane starts behind the bowl, so every vertex is clipped.
-fn clipped_view() -> ViewSpec {
-    ViewSpec::look_at(
-        [0.0, 14.0, 0.0],
+fn clipped_view() -> [[f32; 4]; 4] {
+    view_projection(
+        [0.0, 0.0, 14.0],
         [0.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
+        [0.0, -1.0, 0.0],
         60.0,
         WIDTH as f32 / HEIGHT as f32,
         200.0,
@@ -128,11 +150,11 @@ fn non_black_pixels(frame: &[u8]) -> usize {
         .count()
 }
 
-fn top_down_view() -> ViewSpec {
-    ViewSpec::look_at(
-        [0.0, 14.0, 0.0],
+fn top_down_view() -> [[f32; 4]; 4] {
+    view_projection(
+        [0.0, 0.0, 14.0],
         [0.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
+        [0.0, -1.0, 0.0],
         60.0,
         WIDTH as f32 / HEIGHT as f32,
         0.1,
@@ -145,7 +167,7 @@ fn render_views(
     vertices: &[PackedVertex],
     indices: &[u32],
     images: &[image::RgbaImage],
-    views: &[ViewSpec],
+    views: &[[[f32; 4]; 4]],
     clear: [f64; 4],
 ) -> Option<Vec<Vec<u8>>> {
     render_views_at(
@@ -165,7 +187,7 @@ fn render_views_at(
     vertices: &[PackedVertex],
     indices: &[u32],
     images: &[image::RgbaImage],
-    views: &[ViewSpec],
+    views: &[[[f32; 4]; 4]],
     width: u32,
     height: u32,
     clear: [f64; 4],
@@ -445,13 +467,13 @@ fn every_camera_slot_samples_its_own_layer_and_uv_slot() {
 
 /// Maps world `x, y` in `[-1, 1]` straight to NDC and pins `z_ndc = 0.5`, so
 /// screen-space tests need no camera.
-fn screen_view() -> ViewSpec {
-    ViewSpec::new([
+fn screen_view() -> [[f32; 4]; 4] {
+    [
         [1.0, 0.0, 0.0, 0.0],
         [0.0, 1.0, 0.0, 0.0],
         [0.0, 0.0, 0.0, 0.0],
         [0.0, 0.0, 0.5, 1.0],
-    ])
+    ]
 }
 
 fn corner_scene() -> (Vec<PackedVertex>, Vec<u32>) {
@@ -585,8 +607,7 @@ fn ship_scene(bowl: &BowlParams) -> (Vec<PackedVertex>, Vec<u32>, Vec<image::Rgb
 /// The four default views. `clip_bowl` supplies the clip planes; this case only
 /// asserts the frame is not all background, so clip-plane scaling is covered
 /// separately by `clip_planes_ship_scale_cover_the_bowl`.
-fn default_view_specs(pose_bowl: &BowlParams, clip_bowl: &BowlParams) -> Vec<ViewSpec> {
-    let basis = |p: [f64; 3]| to_render_basis(p).map(|v| v as f32);
+fn default_views(pose_bowl: &BowlParams, clip_bowl: &BowlParams) -> Vec<[[f32; 4]; 4]> {
     let clip_poses = clip_bowl.default_view_poses();
     let max_eye = clip_poses.iter().fold(0.0f64, |max, pose| {
         let d = [
@@ -601,15 +622,8 @@ fn default_view_specs(pose_bowl: &BowlParams, clip_bowl: &BowlParams) -> Vec<Vie
         .default_view_poses()
         .iter()
         .map(|pose| {
-            ViewSpec::look_at(
-                basis(pose.position),
-                basis(pose.target),
-                basis(pose.up),
-                pose.fovy_deg as f32,
-                SHIP_WIDTH as f32 / SHIP_HEIGHT as f32,
-                clip.near as f32,
-                clip.far as f32,
-            )
+            OrbitCamera::from_pose(pose, clip)
+                .view_projection(SHIP_WIDTH as f32 / SHIP_HEIGHT as f32)
         })
         .collect()
 }
@@ -630,7 +644,7 @@ fn ship_scale_views_are_not_background() {
     let ship = ship_bowl();
     assert!(ship.outer_radius() > 450.0, "the fixture must be ship scale");
     let (vertices, indices, images) = ship_scene(&ship);
-    let views = default_view_specs(&ship, &ship);
+    let views = default_views(&ship, &ship);
     let Some(frames) = render_views_at(
         &vertices,
         &indices,
