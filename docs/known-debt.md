@@ -71,11 +71,11 @@ was left alone, and the condition that should trigger the work.
   duplication is stable and cheap in the meantime.
 - **When to handle**: when a helper changes twice, or a third consumer appears.
 
-## The engine exposes test-only accessors
+## The engine exposes a test-only accessor
 
-- **Where**: `src/engine.rs:197` (`is_configured`) and `:201`
-  (`num_cameras`); their only callers are `tests/engine.rs`. Same shape:
-  `src/bowl/model.rs:79` (`has_visible_vertices`), used only by
+- **Where**: `src/engine.rs` (`is_configured`); its only callers are the engine
+  tests, which now live in the module except for the GPU render cases. Same
+  shape: `src/bowl/model.rs:79` (`has_visible_vertices`), used only by
   `tests/bowl/bowl_model.rs` and `tests/calibration.rs`.
 - **Why deferred**: they are harmless read-only queries and removing them means
   rewriting those tests around other observations.

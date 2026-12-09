@@ -42,10 +42,6 @@ impl CameraExtrinsics {
         Self::new(Matrix3::identity(), Vector3::zeros())
     }
 
-    pub fn rotation(&self) -> &Matrix3<f64> {
-        &self.rotation
-    }
-
     /// World (VCS) point to camera frame: `R^T (P - t)`.
     pub fn to_camera(&self, p_world: Vector3<f64>) -> Vector3<f64> {
         self.rotation.transpose() * (p_world - self.translation)

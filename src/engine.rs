@@ -184,9 +184,103 @@ impl StitchEngine {
         self.configured.is_some()
     }
 
-    pub fn num_cameras(&self) -> usize {
-        self.configured
-            .as_ref()
-            .map_or(0, |configured| configured.camera_count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::camera::{make_camera_model, Camera, CameraExtrinsics, CameraModelParams, KbParams};
+
+    const WIDTH: u32 = 960;
+    const HEIGHT: u32 = 640;
+    const CAR_LENGTH: f64 = 5.6;
+    const CAR_WIDTH: f64 = 2.2;
+    const CAR_AXIS_X: f64 = 2.9;
+
+    fn kb_params() -> KbParams {
+        KbParams {
+            width: 640,
+            height: 480,
+            fx: 300.0,
+            fy: 300.0,
+            cx: 320.0,
+            cy: 240.0,
+            k1: 0.0,
+            k2: 0.0,
+            k3: 0.0,
+            k4: 0.0,
+            fisheye_radius: 0.0,
+        }
+    }
+
+    fn make_car_bowl() -> BowlParams {
+        BowlParams::for_car_size(CAR_LENGTH, CAR_WIDTH, CAR_AXIS_X)
+    }
+
+    fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    }
+
+    fn wrap_kb_cameras(intrinsics: &[KbParams], extrinsics: &[CameraExtrinsics]) -> Vec<Camera> {
+        intrinsics
+            .iter()
+            .zip(extrinsics)
+            .map(|(intr, ext)| {
+                let model = make_camera_model("kb", &CameraModelParams::Kb(intr.clone()))
+                    .expect("kb fixture must build");
+                Camera::new(*ext, model)
+            })
+            .collect()
+    }
+
+    fn wrap_kb_side_cameras(azimuths_deg: &[f64]) -> Vec<Camera> {
+        let extrinsics: Vec<CameraExtrinsics> = azimuths_deg
+            .iter()
+            .map(|az| {
+                let rad = az.to_radians();
+                let position = [3.0 * rad.cos(), 3.0 * rad.sin(), 1.0];
+                let forward = [rad.cos(), rad.sin(), 0.0];
+                let down = [0.0, 0.0, -1.0];
+                let right = cross(down, forward);
+                CameraExtrinsics::from_rows(
+                    [
+                        [right[0], down[0], forward[0]],
+                        [right[1], down[1], forward[1]],
+                        [right[2], down[2], forward[2]],
+                    ],
+                    position,
+                )
+            })
+            .collect();
+        wrap_kb_cameras(&vec![kb_params(); azimuths_deg.len()], &extrinsics)
+    }
+
+    fn configured_engine(cameras: Vec<Camera>) -> StitchEngine {
+        let mut engine = StitchEngine::new();
+        engine
+            .configure(cameras, &make_car_bowl(), WIDTH, HEIGHT)
+            .expect("configure must accept a valid validation fixture");
+        engine
+    }
+
+    #[test]
+    fn is_configured_is_false_before_configure() {
+        assert!(!StitchEngine::new().is_configured());
+    }
+
+    #[test]
+    fn is_configured_is_true_after_configure() {
+        let engine = configured_engine(wrap_kb_side_cameras(&[0.0, 90.0, 180.0, 270.0]));
+        assert!(engine.is_configured());
+    }
+
+    #[test]
+    fn num_cameras_reports_the_configured_count() {
+        let engine = configured_engine(wrap_kb_side_cameras(&[0.0, 90.0, 180.0, 270.0]));
+        assert_eq!(4, engine.configured.as_ref().expect("configured").camera_count);
     }
 }

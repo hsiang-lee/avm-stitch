@@ -150,29 +150,6 @@ fn default_view_poses_scale_offsets_and_heights() {
 }
 
 #[test]
-fn home_view_pose_agrees_with_the_hand_built_scale() {
-    for params in [bowl_at_scale(1.0, [0.0; 2]), bowl_at_scale(2.5, [0.0; 2])] {
-        let s = params.outer_radius() / CALIBRATED_ANCHOR_OUTER_RADIUS;
-        let via_bowl = params.home_view_pose();
-        let hand_built = (
-            "",
-            [10.0 * s, -6.0 * s, 6.0 * s],
-            [0.0, 0.0, 0.5 * s],
-            [0.0, 0.0, 1.0],
-            60.0,
-        );
-        assert_eq!(hand_built.0, via_bowl.name);
-        for k in 0..3 {
-            assert_eq!(hand_built.1[k], via_bowl.position[k], "position {k}");
-            assert_eq!(hand_built.2[k], via_bowl.target[k], "target {k}");
-            assert_eq!(hand_built.3[k], via_bowl.up[k], "up {k}");
-        }
-        assert_eq!(hand_built.4, via_bowl.fovy_deg);
-        assert_eq!(12.0 * s, params.home_view_distance());
-    }
-}
-
-#[test]
 fn home_view_pose_car_center_offsets_position_and_target() {
     let home = bowl_at_scale(1.0, [2.0, 1.0]).home_view_pose();
     assert!((12.0 - home.position[0]).abs() < 1e-12);

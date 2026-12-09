@@ -357,23 +357,6 @@ fn configure_accepts_one_to_eight_cameras() {
 }
 
 #[test]
-fn is_configured_is_false_before_configure() {
-    assert!(!StitchEngine::new().is_configured());
-}
-
-#[test]
-fn is_configured_is_true_after_configure() {
-    let engine = configured_engine(wrap_kb_side_cameras(&[0.0, 90.0, 180.0, 270.0]));
-    assert!(engine.is_configured());
-}
-
-#[test]
-fn num_cameras_reports_the_configured_count() {
-    let engine = configured_engine(wrap_kb_side_cameras(&[0.0, 90.0, 180.0, 270.0]));
-    assert_eq!(4, engine.num_cameras());
-}
-
-#[test]
 fn render_frame_before_configure_is_rejected() {
     let engine = StitchEngine::new();
     let error = engine

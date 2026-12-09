@@ -325,3 +325,45 @@ fn compute_bowl_normals(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bowl_at_scale(scale: f64, car_center: [f64; 2]) -> BowlParams {
+        BowlParams::new(
+            2.0,
+            1.0,
+            0.5,
+            0.1,
+            CALIBRATED_ANCHOR_OUTER_RADIUS * scale,
+            3.2,
+            1.0,
+            15.0,
+            car_center,
+        )
+    }
+
+    #[test]
+    fn home_view_pose_agrees_with_the_hand_built_scale() {
+        for params in [bowl_at_scale(1.0, [0.0; 2]), bowl_at_scale(2.5, [0.0; 2])] {
+            let s = params.outer_radius() / CALIBRATED_ANCHOR_OUTER_RADIUS;
+            let via_bowl = params.home_view_pose();
+            let hand_built = (
+                "",
+                [10.0 * s, -6.0 * s, 6.0 * s],
+                [0.0, 0.0, 0.5 * s],
+                [0.0, 0.0, 1.0],
+                60.0,
+            );
+            assert_eq!(hand_built.0, via_bowl.name);
+            for k in 0..3 {
+                assert_eq!(hand_built.1[k], via_bowl.position[k], "position {k}");
+                assert_eq!(hand_built.2[k], via_bowl.target[k], "target {k}");
+                assert_eq!(hand_built.3[k], via_bowl.up[k], "up {k}");
+            }
+            assert_eq!(hand_built.4, via_bowl.fovy_deg);
+            assert_eq!(12.0 * s, params.home_view_distance());
+        }
+    }
+}
