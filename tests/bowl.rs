@@ -6,5 +6,3 @@ mod blend_weights;
 mod bowl_model;
 #[path = "bowl/bowl_params.rs"]
 mod bowl_params;
-#[path = "bowl/view_presets.rs"]
-mod view_presets;

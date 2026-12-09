@@ -257,43 +257,43 @@ four views through the offscreen path.
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_ground_depth.cpp` | `GroundDepthKnownCase` | `tests/depth/depth.rs::ground_depth_known_case` | ported |
-| `test_ground_depth.cpp` | `DisparityMonotonicWithDepth` | `tests/depth/depth.rs::disparity_monotonic_with_depth` | ported |
-| `test_ground_depth.cpp` | `TriangulateDepthRoundTrip` | `tests/depth/depth.rs::triangulate_depth_round_trip` | ported |
-| `test_ground_depth.cpp` | `InvalidOutsideRange` | `tests/depth/depth.rs::invalid_outside_range` | ported |
-| `test_ground_depth.cpp` | `MapShapes` | `tests/depth/depth.rs::map_shapes` | ported |
-| `test_ground_depth.cpp` | `DisparityAnalyticValue` | `tests/depth/depth.rs::disparity_analytic_value` | ported |
-| `test_ground_depth.cpp` | `DepthRangeBoundsInvalid` | `tests/depth/depth.rs::depth_range_bounds_invalid` | ported |
+| `test_ground_depth.cpp` | `GroundDepthKnownCase` | `src/depth/ground_depth.rs::ground_depth_known_case` | ported |
+| `test_ground_depth.cpp` | `DisparityMonotonicWithDepth` | `src/depth/ground_depth.rs::disparity_monotonic_with_depth` | ported |
+| `test_ground_depth.cpp` | `TriangulateDepthRoundTrip` | `src/depth/ground_depth.rs::triangulate_depth_round_trip` | ported |
+| `test_ground_depth.cpp` | `InvalidOutsideRange` | `src/depth/ground_depth.rs::invalid_outside_range` | ported |
+| `test_ground_depth.cpp` | `MapShapes` | `src/depth/ground_depth.rs::map_shapes` | ported |
+| `test_ground_depth.cpp` | `DisparityAnalyticValue` | `src/depth/ground_depth.rs::disparity_analytic_value` | ported |
+| `test_ground_depth.cpp` | `DepthRangeBoundsInvalid` | `src/depth/ground_depth.rs::depth_range_bounds_invalid` | ported |
 
 ## `tests/depth/test_spherical_rectification.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_spherical_rectification.cpp` | `DetIsRightHanded` | `tests/depth/depth.rs::det_is_right_handed` | ported |
-| `test_spherical_rectification.cpp` | `BasisIsOrthonormal` | `tests/depth/depth.rs::basis_is_orthonormal` | ported |
-| `test_spherical_rectification.cpp` | `BaselinePointsFromAToB` | `tests/depth/depth.rs::baseline_points_from_a_to_b` | ported |
-| `test_spherical_rectification.cpp` | `RowAlignmentHoldsForRandomPoints` | `tests/depth/depth.rs::row_alignment_holds_for_random_points` | ported |
-| `test_spherical_rectification.cpp` | `GridDirectionIsUnit` | `tests/depth/depth.rs::grid_direction_is_unit` | ported |
-| `test_spherical_rectification.cpp` | `MirrorKeepsBasisRightHanded` | `tests/depth/depth.rs::mirror_keeps_basis_right_handed` | ported |
-| `test_spherical_rectification.cpp` | `SkyUpNeedsMirrorDetectsFlippedRowOrder` | `tests/depth/depth.rs::sky_up_needs_mirror_detects_flipped_row_order` | ported |
+| `test_spherical_rectification.cpp` | `DetIsRightHanded` | `src/depth/rectification.rs::det_is_right_handed` | ported |
+| `test_spherical_rectification.cpp` | `BasisIsOrthonormal` | `src/depth/rectification.rs::basis_is_orthonormal` | ported |
+| `test_spherical_rectification.cpp` | `BaselinePointsFromAToB` | `src/depth/rectification.rs::baseline_points_from_a_to_b` | ported |
+| `test_spherical_rectification.cpp` | `RowAlignmentHoldsForRandomPoints` | `src/depth/rectification.rs::row_alignment_holds_for_random_points` | ported |
+| `test_spherical_rectification.cpp` | `GridDirectionIsUnit` | `src/depth/rectification.rs::grid_direction_is_unit` | ported |
+| `test_spherical_rectification.cpp` | `MirrorKeepsBasisRightHanded` | `src/depth/rectification.rs::mirror_keeps_basis_right_handed` | ported |
+| `test_spherical_rectification.cpp` | `SkyUpNeedsMirrorDetectsFlippedRowOrder` | `src/depth/rectification.rs::sky_up_needs_mirror_detects_flipped_row_order` | ported |
 
 ## `tests/render/test_osg_view_renderer.cpp`
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_osg_view_renderer.cpp` | `DefaultViewPoses_Returns4Views` | `tests/bowl/view_presets.rs::default_view_poses_returns_4_views` | ported |
-| `test_osg_view_renderer.cpp` | `DefaultViewPoses_HasCorrectNames` | `tests/bowl/view_presets.rs::default_view_poses_have_correct_names` | ported |
-| `test_osg_view_renderer.cpp` | `DefaultViewPoses_AllFovy60` | `tests/bowl/view_presets.rs::default_view_poses_all_use_fovy_60` | ported |
-| `test_osg_view_renderer.cpp` | `DefaultViewPoses_AllTargetSame` | `tests/bowl/view_presets.rs::default_view_poses_share_target_and_up` | ported |
-| `test_osg_view_renderer.cpp` | `DefaultViewPoses_CarCenterOffsetsAllPoses` | `tests/bowl/view_presets.rs::default_view_poses_are_offset_by_the_car_center` | ported |
-| `test_osg_view_renderer.cpp` | `DefaultViewPoses_ScaleOneMatchesHistoricalConstants` | `tests/bowl/view_presets.rs::default_view_poses_at_scale_one_match_historical_constants` | ported |
-| `test_osg_view_renderer.cpp` | `DefaultViewPoses_ScaleMultipliesOffsetsAndHeights` | `tests/bowl/view_presets.rs::default_view_poses_scale_offsets_and_heights` | ported |
-| `test_osg_view_renderer.cpp` | `HomeViewPose_BowlParamsAgreesWithHandBuiltScale` | `tests/bowl/view_presets.rs::home_view_pose_agrees_with_the_hand_built_scale` | ported |
-| `test_osg_view_renderer.cpp` | `HomeViewPose_CarCenterOffsetsPositionAndTarget` | `tests/bowl/view_presets.rs::home_view_pose_car_center_offsets_position_and_target` | ported |
-| `test_osg_view_renderer.cpp` | `DefaultViewPoses_BowlParamsAgreesWithHandBuiltScale` | `tests/bowl/view_presets.rs::default_view_poses_agree_with_the_hand_built_scale_for_car_sizes` | ported |
-| `test_osg_view_renderer.cpp` | `ClipPlanesFor_CarScale_CoversBowl` | `tests/bowl/view_presets.rs::clip_planes_car_scale_cover_the_bowl` | ported |
-| `test_osg_view_renderer.cpp` | `ClipPlanesFor_ShipScale_CoversBowl` | `tests/bowl/view_presets.rs::clip_planes_ship_scale_cover_the_bowl` | ported |
-| `test_osg_view_renderer.cpp` | `ClipPlanesFor_ScaleInvariant` | `tests/bowl/view_presets.rs::clip_planes_are_scale_invariant` | ported |
+| `test_osg_view_renderer.cpp` | `DefaultViewPoses_Returns4Views` | `src/bowl/params.rs::default_view_poses_returns_4_views` | ported |
+| `test_osg_view_renderer.cpp` | `DefaultViewPoses_HasCorrectNames` | `src/bowl/params.rs::default_view_poses_have_correct_names` | ported |
+| `test_osg_view_renderer.cpp` | `DefaultViewPoses_AllFovy60` | `src/bowl/params.rs::default_view_poses_all_use_fovy_60` | ported |
+| `test_osg_view_renderer.cpp` | `DefaultViewPoses_AllTargetSame` | `src/bowl/params.rs::default_view_poses_share_target_and_up` | ported |
+| `test_osg_view_renderer.cpp` | `DefaultViewPoses_CarCenterOffsetsAllPoses` | `src/bowl/params.rs::default_view_poses_are_offset_by_the_car_center` | ported |
+| `test_osg_view_renderer.cpp` | `DefaultViewPoses_ScaleOneMatchesHistoricalConstants` | `src/bowl/params.rs::default_view_poses_at_scale_one_match_historical_constants` | ported |
+| `test_osg_view_renderer.cpp` | `DefaultViewPoses_ScaleMultipliesOffsetsAndHeights` | `src/bowl/params.rs::default_view_poses_scale_offsets_and_heights` | ported |
+| `test_osg_view_renderer.cpp` | `HomeViewPose_BowlParamsAgreesWithHandBuiltScale` | `src/bowl/params.rs::home_view_pose_agrees_with_the_hand_built_scale` | ported |
+| `test_osg_view_renderer.cpp` | `HomeViewPose_CarCenterOffsetsPositionAndTarget` | `src/bowl/params.rs::home_view_pose_car_center_offsets_position_and_target` | ported |
+| `test_osg_view_renderer.cpp` | `DefaultViewPoses_BowlParamsAgreesWithHandBuiltScale` | `src/bowl/params.rs::default_view_poses_agree_with_the_hand_built_scale_for_car_sizes` | ported |
+| `test_osg_view_renderer.cpp` | `ClipPlanesFor_CarScale_CoversBowl` | `src/bowl/params.rs::clip_planes_car_scale_cover_the_bowl` | ported |
+| `test_osg_view_renderer.cpp` | `ClipPlanesFor_ShipScale_CoversBowl` | `src/bowl/params.rs::clip_planes_ship_scale_cover_the_bowl` | ported |
+| `test_osg_view_renderer.cpp` | `ClipPlanesFor_ScaleInvariant` | `src/bowl/params.rs::clip_planes_are_scale_invariant` | ported |
 | `test_osg_view_renderer.cpp` | `OSGViewRenderer_ConstructionDoesNotCrash` | ① EGL/OSG 实现专属：构造 `osgViewer::Viewer` 与 `osg::Camera` 没有 wgpu 对应概念 | exempt |
 | `test_osg_view_renderer.cpp` | `OSGViewRenderer_RenderAllViews_ShipScale_NotAllBackground` | `tests/render/offscreen.rs::ship_scale_views_are_not_background` | ported |
 | `test_osg_view_renderer.cpp` | `OSGViewRenderer_OffscreenMode_Works` | `tests/render/offscreen.rs::renders_every_view_or_skips_without_adapter` | ported |
@@ -304,18 +304,18 @@ four views through the offscreen path.
 
 | C++ file | C++ case | Rust counterpart | Status |
 | --- | --- | --- | --- |
-| `test_stitch_scene.cpp` | `BowlGeometryPositionAttributeCorrect` | `tests/render/vertex_packing.rs::position_and_normal_use_the_osg_render_basis` | ported |
-| `test_stitch_scene.cpp` | `BowlGeometryUVArraysExist` | `tests/render/vertex_packing.rs::from_baked_packs_two_cameras_per_uv_slot_and_four_per_weight_slot` | ported |
-| `test_stitch_scene.cpp` | `BowlGeometryWeightArraysExist` | `tests/render/vertex_packing.rs::from_baked_packs_two_cameras_per_uv_slot_and_four_per_weight_slot` | ported |
-| `test_stitch_scene.cpp` | `BowlGeometryIndexCount` | `tests/render/vertex_packing.rs::scene_data_packs_the_bowl_mesh_and_index_buffer` | ported |
-| `test_stitch_scene.cpp` | `BowlGeometryNormalBinding` | `tests/render/vertex_packing.rs::position_and_normal_use_the_osg_render_basis` | ported |
-| `test_stitch_scene.cpp` | `EmptySlotsZeroPaddedWhenBakingFourCameras` | `tests/render/vertex_packing.rs::from_baked_zero_fills_cameras_beyond_eight` | ported |
-| `test_stitch_scene.cpp` | `EmptySlotsZeroPaddedWhenBakingTwoCameras` | `tests/render/vertex_packing.rs::from_baked_zero_fills_cameras_beyond_eight` | ported |
-| `test_stitch_scene.cpp` | `ShaderSources_VertexCompilesSyntactically` | `tests/render/shader_validation.rs::shader_parses_and_validates_with_naga` | ported |
-| `test_stitch_scene.cpp` | `ShaderSources_FragmentCompilesSyntactically` | `tests/render/shader_validation.rs::shader_parses_and_validates_with_naga` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryPositionAttributeCorrect` | `src/render/vertex.rs::position_and_normal_use_the_osg_render_basis` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryUVArraysExist` | `src/render/vertex.rs::from_baked_packs_two_cameras_per_uv_slot_and_four_per_weight_slot` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryWeightArraysExist` | `src/render/vertex.rs::from_baked_packs_two_cameras_per_uv_slot_and_four_per_weight_slot` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryIndexCount` | `src/render/vertex.rs::scene_data_packs_the_bowl_mesh_and_index_buffer` | ported |
+| `test_stitch_scene.cpp` | `BowlGeometryNormalBinding` | `src/render/vertex.rs::position_and_normal_use_the_osg_render_basis` | ported |
+| `test_stitch_scene.cpp` | `EmptySlotsZeroPaddedWhenBakingFourCameras` | `src/render/vertex.rs::from_baked_zero_fills_cameras_beyond_eight` | ported |
+| `test_stitch_scene.cpp` | `EmptySlotsZeroPaddedWhenBakingTwoCameras` | `src/render/vertex.rs::from_baked_zero_fills_cameras_beyond_eight` | ported |
+| `test_stitch_scene.cpp` | `ShaderSources_VertexCompilesSyntactically` | `src/render/gpu/pipeline.rs::shader_parses_and_validates_with_naga` | ported |
+| `test_stitch_scene.cpp` | `ShaderSources_FragmentCompilesSyntactically` | `src/render/gpu/pipeline.rs::shader_parses_and_validates_with_naga` | ported |
 | `test_stitch_scene.cpp` | `ShaderSources_All8CamerasUnrolled` | ① GLSL 展开 8 路采样是参考实现的实现细节；Rust shader 同样显式展开 8 路（与参考语义一致，避免动态采样器数组下标），由 `shader_parses_and_validates_with_naga` 与离屏逐层采样用例覆盖 | exempt |
 | `test_stitch_scene.cpp` | `CameraTextureArraySetsCorrectSize` | ③ `osg::Texture2DArray::setImage` 的内部尺寸断言，wgpu 侧由纹理创建参数与渲染路径覆盖 | exempt |
-| `test_stitch_scene.cpp` | `NumCamerasComesFromBakedBowl` | `tests/render/vertex_packing.rs::scene_data_packs_the_bowl_mesh_and_index_buffer` | ported |
+| `test_stitch_scene.cpp` | `NumCamerasComesFromBakedBowl` | `src/render/vertex.rs::scene_data_packs_the_bowl_mesh_and_index_buffer` | ported |
 | `test_stitch_scene.cpp` | `RootNonNullGroup` | ③ `osg::Group` 根节点结构断言；wgpu 渲染路径没有场景图 | exempt |
 | `test_stitch_scene.cpp` | `ProgramAttached` | ③ `osg::StateSet` 程序绑定断言；wgpu 用固定管线对象 | exempt |
 | `test_stitch_scene.cpp` | `UploadCameraImages_DoesNotCrash` | `tests/render/offscreen.rs::every_camera_slot_samples_its_own_layer_and_uv_slot` | ported |

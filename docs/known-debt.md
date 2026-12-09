@@ -73,7 +73,7 @@ was left alone, and the condition that should trigger the work.
 ## `naga` is a `render` dependency but only the tests use it
 
 - **Where**: `Cargo.toml:11` and `:21`; `naga` has no production caller, only
-  `tests/render/shader_validation.rs`. It was a dev-dependency before B5.
+  `src/render/gpu/pipeline.rs`. It was a dev-dependency before B5.
 - **Why deferred**: the feature set is fixed by the migration plan, and moving
   `naga` to `[dev-dependencies]` would put it into every `cargo tree` closure
   (dev-dependencies cannot be feature-gated), weakening the CPU-only guard.

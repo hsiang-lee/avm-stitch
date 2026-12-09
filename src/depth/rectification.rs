@@ -213,3 +213,220 @@ pub fn phi_deg(dir_c: Vector3<f64>) -> f64 {
     }
     phi
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+fn vec3(x: f64, y: f64, z: f64) -> Vector3<f64> {
+    Vector3::new(x, y, z)
+}
+
+fn make_look_at_rotation(position: Vector3<f64>, target: Vector3<f64>) -> Matrix3<f64> {
+    let forward = (target - position).normalize();
+    let world_up = vec3(0.0, 0.0, 1.0);
+    let mut right = world_up.cross(&forward);
+    if right.norm() < 1e-9 {
+        right = vec3(1.0, 0.0, 0.0);
+    }
+    right = right.normalize();
+    let up = forward.cross(&right);
+    Matrix3::from_row_slice(&[
+        right.x, up.x, forward.x, //
+        right.y, up.y, forward.y, //
+        right.z, up.z, forward.z,
+    ])
+}
+
+fn make_stereo_pair(elevation: f64) -> (CameraExtrinsics, CameraExtrinsics) {
+    let (s_pitch, c_pitch) = 35.0f64.to_radians().sin_cos();
+    let (s_yaw, c_yaw) = 15.0f64.to_radians().sin_cos();
+
+    let ta = vec3(0.0, 0.0, elevation);
+    let fa = vec3(c_pitch, 0.0, -s_pitch);
+    let a = CameraExtrinsics::new(make_look_at_rotation(ta, ta + fa), ta);
+
+    let tb = vec3(1.1, 0.0, elevation);
+    let fb = vec3(c_pitch * c_yaw, c_pitch * s_yaw, -s_pitch);
+    let b = CameraExtrinsics::new(make_look_at_rotation(tb, tb + fb), tb);
+    (a, b)
+}
+
+fn make_look_up_pair() -> (CameraExtrinsics, CameraExtrinsics) {
+    let look_up = |position: Vector3<f64>| {
+        let forward = vec3(0.0, 0.0, 1.0);
+        let right = vec3(1.0, 0.0, 0.0);
+        let up = forward.cross(&right);
+        CameraExtrinsics::new(
+            Matrix3::from_rows(&[right.transpose(), up.transpose(), forward.transpose()]),
+            position,
+        )
+    };
+    (
+        look_up(vec3(0.0, 0.0, 1.0)),
+        look_up(vec3(1.0, 0.0, 1.0)),
+    )
+}
+
+fn wrap_phi(phi: f64) -> f64 {
+    if phi <= -180.0 {
+        phi + 360.0
+    } else {
+        phi
+    }
+}
+
+fn angular_distance(p: f64, q: f64) -> f64 {
+    let d = (wrap_phi(p) - wrap_phi(q)).abs();
+    d.min(360.0 - d)
+}
+
+/// Deterministic SplitMix64; only the distribution matters here.
+struct Rng(u64);
+
+impl Rng {
+    fn uniform(&mut self, low: f64, high: f64) -> f64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        let unit = (z >> 11) as f64 / (1u64 << 53) as f64;
+        low + (high - low) * unit
+    }
+}
+
+#[test]
+fn det_is_right_handed() {
+    let (a, b) = make_stereo_pair(0.0);
+    let basis = make_rectification_basis(&a, &b);
+    assert!((basis.m1().determinant() - 1.0).abs() < 1e-9);
+    assert!((basis.m2().determinant() - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn basis_is_orthonormal() {
+    let (a, b) = make_stereo_pair(0.0);
+    let basis = make_rectification_basis(&a, &b);
+    let eye = Matrix3::<f64>::identity();
+    let id1 = basis.m1() * basis.m1().transpose();
+    let id2 = basis.m2() * basis.m2().transpose();
+    for i in 0..3usize {
+        for j in 0..3usize {
+            assert!((eye[(i, j)] - id1[(i, j)]).abs() < 1e-9);
+            assert!((eye[(i, j)] - id2[(i, j)]).abs() < 1e-9);
+        }
+    }
+}
+
+#[test]
+fn baseline_points_from_a_to_b() {
+    let (a, b) = make_stereo_pair(0.0);
+    let basis = make_rectification_basis(&a, &b);
+    let v = a
+        .rotate_world_to_camera(b.position() - a.position())
+        .normalize();
+    assert!(basis.e1().dot(&v) > 0.999);
+}
+
+#[test]
+fn row_alignment_holds_for_random_points() {
+    let (a, b) = make_stereo_pair(0.0);
+    let basis = make_rectification_basis(&a, &b);
+    let mut rng = Rng(12345);
+
+    for _ in 0..50 {
+        let mut d_a = vec3(
+            rng.uniform(-0.9, 0.9),
+            rng.uniform(-0.9, 0.9),
+            rng.uniform(0.1, 1.0),
+        );
+        d_a.normalize_mut();
+        let p = a.position() + rng.uniform(1.0, 30.0) * a.rotate_camera_to_world(d_a);
+
+        let d_a_w = (p - a.position()).normalize();
+        let d_b_w = (p - b.position()).normalize();
+        let phi_a = phi_deg(rectified_direction(&basis, d_a_w, &a, CameraSide::First));
+        let phi_b = phi_deg(rectified_direction(&basis, d_b_w, &b, CameraSide::Second));
+        assert!(angular_distance(phi_a, phi_b) < 1e-9);
+    }
+}
+
+#[test]
+fn grid_direction_is_unit() {
+    let grid = SphericalGrid::default();
+    assert!((grid.psi_deg(0) - 0.0).abs() < 1e-12);
+    assert!((grid.psi_deg(grid.width - 1) - 180.0).abs() < 1e-12);
+    assert!((grid.phi_deg(0) + 180.0).abs() < 1e-12);
+    assert!((grid.phi_deg(grid.height - 1) - 180.0).abs() < 1e-12);
+
+    for row in [0, grid.height / 2, grid.height - 1] {
+        for col in [0, grid.width / 2, grid.width - 1] {
+            assert!((grid.direction_c(row, col).norm() - 1.0).abs() < 1e-12);
+        }
+    }
+}
+
+#[test]
+fn mirror_keeps_basis_right_handed() {
+    let (a, b) = make_stereo_pair(0.0);
+    let basis = make_rectification_basis(&a, &b);
+    assert!((basis.m1().determinant() - 1.0).abs() < 1e-9);
+
+    let grid = SphericalGrid::default();
+    let mirrored = SphericalGrid {
+        mirror_rows: true,
+        ..grid
+    };
+    assert!((mirrored.phi_deg(0) - 180.0).abs() < 1e-12);
+    for row in 0..grid.height {
+        assert!((-grid.phi_deg(row) - mirrored.phi_deg(row)).abs() < 1e-9);
+    }
+    for row in [0, grid.height / 2, grid.height - 1] {
+        for col in [0, grid.width / 2, grid.width - 1] {
+            assert!((mirrored.direction_c(row, col).norm() - 1.0).abs() < 1e-12);
+        }
+    }
+}
+
+#[test]
+fn sky_up_needs_mirror_detects_flipped_row_order() {
+    let (a, b) = make_stereo_pair(0.0);
+    let basis = make_rectification_basis(&a, &b);
+    const HEIGHT: usize = 720;
+    const STEP: f64 = 360.0 / (HEIGHT - 1) as f64;
+
+    // Pinned: this fixture puts the sky in the half that needs mirroring.
+    assert!(sky_up_needs_mirror(&basis, &a, HEIGHT));
+
+    let sky = vec3(0.0, 0.0, 1.0);
+    let phi_sky = phi_deg(rectified_direction(&basis, sky, &a, CameraSide::First));
+    let row_unmirrored = (phi_sky + 180.0) / STEP;
+    assert!((row_unmirrored - 698.0870430056614).abs() < 1e-6);
+    assert!(row_unmirrored >= HEIGHT as f64 * 0.5);
+
+    let row_mirrored = (-phi_sky + 180.0) / STEP;
+    assert!((row_mirrored - 20.912956994338685).abs() < 1e-6);
+    assert!(row_mirrored >= 0.0);
+    assert!(row_mirrored < HEIGHT as f64 * 0.5);
+}
+
+/// The unmirrored half: an upward-looking pair maps the sky to row 359.5, just
+/// below the half-row boundary, so `sky_up_needs_mirror` must say no.
+#[test]
+fn sky_up_needs_mirror_is_false_for_an_upward_camera() {
+    let (a, b) = make_look_up_pair();
+    let basis = make_rectification_basis(&a, &b);
+    const HEIGHT: usize = 720;
+    const STEP: f64 = 360.0 / (HEIGHT - 1) as f64;
+
+    assert!(!sky_up_needs_mirror(&basis, &a, HEIGHT));
+
+    let sky = vec3(0.0, 0.0, 1.0);
+    let phi_sky = phi_deg(rectified_direction(&basis, sky, &a, CameraSide::First));
+    let row_unmirrored = (phi_sky + 180.0) / STEP;
+    assert!((row_unmirrored - 359.5).abs() < 1e-6);
+    assert!(row_unmirrored >= 0.0);
+    assert!(row_unmirrored < HEIGHT as f64 * 0.5);
+}
+}
