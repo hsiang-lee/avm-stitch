@@ -61,7 +61,7 @@ pub(crate) enum DragButton {
 }
 
 #[derive(Clone, Debug)]
-pub struct OrbitController {
+struct OrbitCamera {
     target: Vector3<f64>,
     distance: f64,
     yaw_deg: f64,
@@ -69,18 +69,10 @@ pub struct OrbitController {
     up: Vector3<f64>,
     clip: ClipPlanes,
     fovy_deg: f64,
-    buttons: DragButtons,
-    last_cursor: Option<(f64, f64)>,
 }
 
-impl OrbitController {
-    pub fn from_home(bowl: &BowlParams) -> Self {
-        let pose = bowl.home_view_pose();
-        let clip = bowl.clip_planes_for(offset_from_pose(&pose).norm());
-        Self::from_pose(&pose, clip)
-    }
-
-    pub(crate) fn from_pose(pose: &ViewPose, clip: ClipPlanes) -> Self {
+impl OrbitCamera {
+    fn from_pose(pose: &ViewPose, clip: ClipPlanes) -> Self {
         let target = Vector3::from(to_render_basis(pose.target));
         let offset = offset_from_pose(pose);
         let distance = offset.norm();
@@ -101,8 +93,6 @@ impl OrbitController {
             up: up.try_normalize(0.0).unwrap_or(up),
             clip,
             fovy_deg: pose.fovy_deg,
-            buttons: DragButtons::default(),
-            last_cursor: None,
         }
     }
 
@@ -124,7 +114,7 @@ impl OrbitController {
 
     /// Positive `dy` (drag up) dollies in. The result stays inside the fixed
     /// projection clip planes, since the window uses one projection matrix.
-    pub(crate) fn zoom(&mut self, dy: f64) {
+    fn zoom(&mut self, dy: f64) {
         let next = self.distance * (-dy * ZOOM_PER_PIXEL).exp();
         self.distance = if self.clip.far > self.clip.near && self.clip.near > 0.0 {
             next.clamp(self.clip.near, self.clip.far)
@@ -152,42 +142,16 @@ impl OrbitController {
         self.target += shift;
     }
 
-    /// Records one button transition; releasing the last held button ends the
-    /// drag, so the next press starts without a stale delta.
-    pub(crate) fn press(&mut self, button: DragButton, pressed: bool) {
-        match button {
-            DragButton::Left => self.buttons.left = pressed,
-            DragButton::Right => self.buttons.right = pressed,
-            DragButton::Middle => self.buttons.middle = pressed,
-        }
-        if !self.buttons.any() {
-            self.last_cursor = None;
+    /// LMB rotates, RMB dollies, MMB pans.
+    fn drag(&mut self, mode: DragMode, delta: (f64, f64), viewport_height: u32) {
+        match mode {
+            DragMode::Rotate => self.rotate(delta.0, delta.1),
+            DragMode::Zoom => self.zoom(-delta.1),
+            DragMode::Pan => self.pan(delta.0, delta.1, viewport_height),
         }
     }
 
-    /// Feeds a cursor position: the first call only records it, later calls
-    /// apply the delta under whatever button is held.
-    pub(crate) fn cursor_moved(&mut self, position: (f64, f64), viewport_height: u32) {
-        let Some(previous) = self.last_cursor.replace(position) else {
-            return;
-        };
-        self.drag(
-            (position.0 - previous.0, position.1 - previous.1),
-            viewport_height,
-        );
-    }
-
-    /// LMB rotates, RMB dollies, MMB pans; the mode follows the held buttons.
-    fn drag(&mut self, delta: (f64, f64), viewport_height: u32) {
-        match self.buttons.mode() {
-            Some(DragMode::Rotate) => self.rotate(delta.0, delta.1),
-            Some(DragMode::Zoom) => self.zoom(-delta.1),
-            Some(DragMode::Pan) => self.pan(delta.0, delta.1, viewport_height),
-            None => {}
-        }
-    }
-
-    pub(crate) fn view_spec(&self, aspect: f32) -> ViewSpec {
+    fn view_spec(&self, aspect: f32) -> ViewSpec {
         let eye = self.eye();
         let target = self.target;
         let up = self.up;
@@ -200,6 +164,77 @@ impl OrbitController {
             self.clip.near as f32,
             self.clip.far as f32,
         )
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct PointerState {
+    buttons: DragButtons,
+    last_cursor: Option<(f64, f64)>,
+}
+
+impl PointerState {
+    /// Records one button transition; releasing the last held button ends the
+    /// drag, so the next press starts without a stale delta.
+    fn press(&mut self, button: DragButton, pressed: bool) {
+        match button {
+            DragButton::Left => self.buttons.left = pressed,
+            DragButton::Right => self.buttons.right = pressed,
+            DragButton::Middle => self.buttons.middle = pressed,
+        }
+        if !self.buttons.any() {
+            self.last_cursor = None;
+        }
+    }
+
+    /// Records a cursor position; the first call has no previous point, so it
+    /// returns no delta.
+    fn cursor_moved(&mut self, position: (f64, f64)) -> Option<(f64, f64)> {
+        let previous = self.last_cursor.replace(position)?;
+        Some((position.0 - previous.0, position.1 - previous.1))
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct OrbitController {
+    camera: OrbitCamera,
+    pointer: PointerState,
+}
+
+impl OrbitController {
+    pub fn from_home(bowl: &BowlParams) -> Self {
+        let pose = bowl.home_view_pose();
+        let clip = bowl.clip_planes_for(offset_from_pose(&pose).norm());
+        Self::from_pose(&pose, clip)
+    }
+
+    pub(crate) fn from_pose(pose: &ViewPose, clip: ClipPlanes) -> Self {
+        Self {
+            camera: OrbitCamera::from_pose(pose, clip),
+            pointer: PointerState::default(),
+        }
+    }
+
+    pub(crate) fn press(&mut self, button: DragButton, pressed: bool) {
+        self.pointer.press(button, pressed);
+    }
+
+    pub(crate) fn cursor_moved(&mut self, position: (f64, f64), viewport_height: u32) {
+        let Some(delta) = self.pointer.cursor_moved(position) else {
+            return;
+        };
+        let Some(mode) = self.pointer.buttons.mode() else {
+            return;
+        };
+        self.camera.drag(mode, delta, viewport_height);
+    }
+
+    pub(crate) fn zoom(&mut self, dy: f64) {
+        self.camera.zoom(dy);
+    }
+
+    pub(crate) fn view_spec(&self, aspect: f32) -> ViewSpec {
+        self.camera.view_spec(aspect)
     }
 }
 
@@ -242,7 +277,7 @@ mod tests {
 
     /// The camera state an assertion needs before an action: eye, target, distance.
     fn snapshot(controller: &OrbitController) -> (Vector3<f64>, Vector3<f64>, f64) {
-        (controller.eye(), controller.target, controller.distance)
+        (controller.camera.eye(), controller.camera.target, controller.camera.distance)
     }
 
     /// Column-major mat4 * vec4 (the layout uploaded to WGSL), returning NDC.
@@ -267,15 +302,15 @@ mod tests {
 
         let eye = Vector3::from(to_render_basis(pose.position));
         let target = Vector3::from(to_render_basis(pose.target));
-        assert!(close(controller.eye(), eye, 1e-12));
-        assert!(close(controller.target, target, 1e-12));
-        assert!(close(controller.up, Vector3::new(0.0, 1.0, 0.0), 1e-12));
+        assert!(close(controller.camera.eye(), eye, 1e-12));
+        assert!(close(controller.camera.target, target, 1e-12));
+        assert!(close(controller.camera.up, Vector3::new(0.0, 1.0, 0.0), 1e-12));
 
         let distance = (eye - target).norm();
-        assert!((controller.distance - distance).abs() < 1e-12);
+        assert!((controller.camera.distance - distance).abs() < 1e-12);
         let expected = bowl.clip_planes_for(distance);
-        assert!((controller.clip.near - expected.near).abs() < 1e-12);
-        assert!((controller.clip.far - expected.far).abs() < 1e-12);
+        assert!((controller.camera.clip.near - expected.near).abs() < 1e-12);
+        assert!((controller.camera.clip.far - expected.far).abs() < 1e-12);
     }
 
     #[test]
@@ -283,39 +318,39 @@ mod tests {
         let mut controller = home_controller();
         let (eye, target, distance) = snapshot(&controller);
 
-        controller.rotate(240.0, -120.0);
+        controller.camera.rotate(240.0, -120.0);
 
-        assert!(close(controller.target, target, 1e-12));
-        assert!((controller.distance - distance).abs() < 1e-12);
-        assert!(!close(controller.eye(), eye, 1e-6), "rotation must move the eye");
+        assert!(close(controller.camera.target, target, 1e-12));
+        assert!((controller.camera.distance - distance).abs() < 1e-12);
+        assert!(!close(controller.camera.eye(), eye, 1e-6), "rotation must move the eye");
     }
 
     #[test]
     fn rotate_clamps_pitch_and_never_flips_the_camera() {
         let mut controller = home_controller();
 
-        controller.rotate(0.0, 1.0e6);
-        assert!((controller.pitch_deg - 89.0).abs() < 1e-9);
-        controller.rotate(0.0, -1.0e6);
-        assert!((controller.pitch_deg + 89.0).abs() < 1e-9);
+        controller.camera.rotate(0.0, 1.0e6);
+        assert!((controller.camera.pitch_deg - 89.0).abs() < 1e-9);
+        controller.camera.rotate(0.0, -1.0e6);
+        assert!((controller.camera.pitch_deg + 89.0).abs() < 1e-9);
     }
 
     #[test]
     fn zoom_in_stops_at_the_near_plane() {
         let mut controller = home_controller();
 
-        controller.zoom(1.0e6);
+        controller.camera.zoom(1.0e6);
 
-        assert!((controller.distance - HOME_NEAR).abs() < 1e-9);
+        assert!((controller.camera.distance - HOME_NEAR).abs() < 1e-9);
     }
 
     #[test]
     fn zoom_out_stops_at_the_far_plane() {
         let mut controller = home_controller();
 
-        controller.zoom(-1.0e6);
+        controller.camera.zoom(-1.0e6);
 
-        assert!((controller.distance - HOME_FAR).abs() < 1e-9);
+        assert!((controller.camera.distance - HOME_FAR).abs() < 1e-9);
     }
 
     #[test]
@@ -323,10 +358,10 @@ mod tests {
         let mut controller = home_controller();
         let (_, target, before) = snapshot(&controller);
 
-        controller.zoom(100.0);
+        controller.camera.zoom(100.0);
 
-        assert!(close(controller.target, target, 1e-12));
-        assert!(controller.distance < before);
+        assert!(close(controller.camera.target, target, 1e-12));
+        assert!(controller.camera.distance < before);
     }
 
     #[test]
@@ -334,13 +369,13 @@ mod tests {
         let mut controller = home_controller();
         let (eye_before, target_before, distance) = snapshot(&controller);
 
-        controller.pan(120.0, -45.0, VIEWPORT_HEIGHT);
+        controller.camera.pan(120.0, -45.0, VIEWPORT_HEIGHT);
 
-        let eye_delta = controller.eye() - eye_before;
-        let target_delta = controller.target - target_before;
+        let eye_delta = controller.camera.eye() - eye_before;
+        let target_delta = controller.camera.target - target_before;
         assert!(close(eye_delta, target_delta, 1e-9));
         assert!(target_delta.norm() > 1e-6, "pan must move the camera");
-        assert!((controller.distance - distance).abs() < 1e-9);
+        assert!((controller.camera.distance - distance).abs() < 1e-9);
     }
 
     /// `eye() - target` is structural, so the direction of the shift needs its own
@@ -352,7 +387,7 @@ mod tests {
         let (eye_before, target_before, distance) = snapshot(&controller);
         let backward = target_before - eye_before;
         let forward = backward.try_normalize(0.0).unwrap_or(backward);
-        let cross = forward.cross(&controller.up);
+        let cross = forward.cross(&controller.camera.up);
         let right = cross.try_normalize(0.0).unwrap_or(cross);
         let camera_up = right.cross(&forward);
         let world_per_pixel = 2.0
@@ -360,11 +395,11 @@ mod tests {
             * (0.5 * HOME_FOVY_DEG.to_radians()).tan()
             / f64::from(VIEWPORT_HEIGHT);
 
-        controller.pan(120.0, -45.0, VIEWPORT_HEIGHT);
+        controller.camera.pan(120.0, -45.0, VIEWPORT_HEIGHT);
 
         let expected =
             right * (-120.0 * world_per_pixel) + camera_up * (-45.0 * world_per_pixel);
-        let delta = controller.target - target_before;
+        let delta = controller.camera.target - target_before;
         assert!(
             close(delta, expected, 1e-9),
             "pan moved {delta:?}, expected {expected:?}"
@@ -389,11 +424,12 @@ mod tests {
         let (eye, target, distance) = snapshot(&controller);
 
         controller.press(DragButton::Left, true);
-        controller.drag((90.0, 0.0), VIEWPORT_HEIGHT);
+        controller.cursor_moved((0.0, 0.0), VIEWPORT_HEIGHT);
+        controller.cursor_moved((90.0, 0.0), VIEWPORT_HEIGHT);
 
-        assert!(close(controller.target, target, 1e-12));
-        assert!((controller.distance - distance).abs() < 1e-12);
-        assert!(!close(controller.eye(), eye, 1e-6));
+        assert!(close(controller.camera.target, target, 1e-12));
+        assert!((controller.camera.distance - distance).abs() < 1e-12);
+        assert!(!close(controller.camera.eye(), eye, 1e-6));
     }
 
     /// A drag to the right must orbit the camera towards decreasing yaw; a flipped
@@ -401,18 +437,18 @@ mod tests {
     #[test]
     fn horizontal_drag_decreases_yaw() {
         let mut controller = home_controller();
-        let yaw = controller.yaw_deg;
+        let yaw = controller.camera.yaw_deg;
 
-        controller.rotate(100.0, 0.0);
+        controller.camera.rotate(100.0, 0.0);
 
         assert!(
-            controller.yaw_deg < yaw,
+            controller.camera.yaw_deg < yaw,
             "dragging right must decrease yaw"
         );
         assert!(
-            (controller.yaw_deg - (yaw - 100.0 * ROTATE_DEG_PER_PIXEL)).abs() < 1e-9,
+            (controller.camera.yaw_deg - (yaw - 100.0 * ROTATE_DEG_PER_PIXEL)).abs() < 1e-9,
             "yaw = {}",
-            controller.yaw_deg
+            controller.camera.yaw_deg
         );
     }
 
@@ -421,16 +457,17 @@ mod tests {
     #[test]
     fn rotate_moves_yaw_and_pitch_independently() {
         let mut yaw_reference = home_controller();
-        yaw_reference.rotate(90.0, 0.0);
+        yaw_reference.camera.rotate(90.0, 0.0);
         let mut pitch_reference = home_controller();
-        pitch_reference.rotate(0.0, 40.0);
+        pitch_reference.camera.rotate(0.0, 40.0);
 
         let mut controller = home_controller();
         controller.press(DragButton::Left, true);
-        controller.drag((90.0, 40.0), VIEWPORT_HEIGHT);
+        controller.cursor_moved((0.0, 0.0), VIEWPORT_HEIGHT);
+        controller.cursor_moved((90.0, 40.0), VIEWPORT_HEIGHT);
 
-        assert!((controller.yaw_deg - yaw_reference.yaw_deg).abs() < 1e-9);
-        assert!((controller.pitch_deg - pitch_reference.pitch_deg).abs() < 1e-9);
+        assert!((controller.camera.yaw_deg - yaw_reference.camera.yaw_deg).abs() < 1e-9);
+        assert!((controller.camera.pitch_deg - pitch_reference.camera.pitch_deg).abs() < 1e-9);
     }
 
     #[test]
@@ -439,10 +476,11 @@ mod tests {
         let (_, target, distance) = snapshot(&controller);
 
         controller.press(DragButton::Right, true);
-        controller.drag((0.0, -100.0), VIEWPORT_HEIGHT);
+        controller.cursor_moved((0.0, 0.0), VIEWPORT_HEIGHT);
+        controller.cursor_moved((0.0, -100.0), VIEWPORT_HEIGHT);
 
-        assert!(close(controller.target, target, 1e-12));
-        assert!(controller.distance < distance);
+        assert!(close(controller.camera.target, target, 1e-12));
+        assert!(controller.camera.distance < distance);
     }
 
     #[test]
@@ -451,15 +489,16 @@ mod tests {
         let (eye, target, distance) = snapshot(&controller);
 
         controller.press(DragButton::Middle, true);
-        controller.drag((80.0, -30.0), VIEWPORT_HEIGHT);
+        controller.cursor_moved((0.0, 0.0), VIEWPORT_HEIGHT);
+        controller.cursor_moved((80.0, -30.0), VIEWPORT_HEIGHT);
 
-        assert!((controller.target - target).norm() > 1e-6);
+        assert!((controller.camera.target - target).norm() > 1e-6);
         assert!(close(
-            controller.eye() - eye,
-            controller.target - target,
+            controller.camera.eye() - eye,
+            controller.camera.target - target,
             1e-9
         ));
-        assert!((controller.distance - distance).abs() < 1e-9);
+        assert!((controller.camera.distance - distance).abs() < 1e-9);
     }
 
     /// Only saturation and `<` comparisons used to cover the sensitivities, so a
@@ -467,26 +506,26 @@ mod tests {
     #[test]
     fn rotate_sensitivity_is_five_milliradians_per_pixel() {
         let mut controller = home_controller();
-        let yaw = controller.yaw_deg;
-        let pitch = controller.pitch_deg;
+        let yaw = controller.camera.yaw_deg;
+        let pitch = controller.camera.pitch_deg;
 
-        controller.rotate(60.0, 30.0);
+        controller.camera.rotate(60.0, 30.0);
 
-        assert!((controller.yaw_deg - (yaw - 60.0 * ROTATE_DEG_PER_PIXEL)).abs() < 1e-9);
-        assert!((controller.pitch_deg - (pitch + 30.0 * ROTATE_DEG_PER_PIXEL)).abs() < 1e-9);
+        assert!((controller.camera.yaw_deg - (yaw - 60.0 * ROTATE_DEG_PER_PIXEL)).abs() < 1e-9);
+        assert!((controller.camera.pitch_deg - (pitch + 30.0 * ROTATE_DEG_PER_PIXEL)).abs() < 1e-9);
     }
 
     #[test]
     fn zoom_sensitivity_is_one_percent_per_pixel() {
         let mut controller = home_controller();
-        let distance = controller.distance;
+        let distance = controller.camera.distance;
 
-        controller.zoom(10.0);
+        controller.camera.zoom(10.0);
 
         assert!(
-            (controller.distance - distance * (-10.0 * ZOOM_PER_PIXEL).exp()).abs() < 1e-12,
+            (controller.camera.distance - distance * (-10.0 * ZOOM_PER_PIXEL).exp()).abs() < 1e-12,
             "distance = {}",
-            controller.distance
+            controller.camera.distance
         );
     }
 
@@ -498,11 +537,11 @@ mod tests {
         let aspect: f64 = 4.0 / 3.0;
         let view = controller.view_spec(aspect as f32);
 
-        let eye = controller.eye();
-        let target = controller.target;
+        let eye = controller.camera.eye();
+        let target = controller.camera.target;
         let backward = target - eye;
         let forward = backward.try_normalize(0.0).unwrap_or(backward);
-        let cross = forward.cross(&controller.up);
+        let cross = forward.cross(&controller.camera.up);
         let right = cross.try_normalize(0.0).unwrap_or(cross);
         let camera_up = right.cross(&forward);
 
@@ -512,7 +551,7 @@ mod tests {
             "target must project to the centre, got {center:?}"
         );
 
-        let distance = controller.distance;
+        let distance = controller.camera.distance;
         let f = 1.0 / (0.5 * HOME_FOVY_DEG.to_radians()).tan();
         let up_ndc = ndc(&view.view_proj, target + camera_up);
         assert!(
