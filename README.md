@@ -21,7 +21,7 @@ Rust package that stitches N fisheye cameras into a 3D AVM (Around View Monitor 
 8. [Depth module](#8-depth-module)
 9. [Build and run](#9-build-and-run)
 10. [Verification and parity](#10-verification-and-parity)
-11. [Calibration JSON](#11-calibration-json)
+11. [Config JSON](#11-config-json)
 12. [Extending beyond 8 cameras](#12-extending-beyond-8-cameras)
 13. [Known limitations](#13-known-limitations)
 14. [History](#14-history)
@@ -69,18 +69,20 @@ The interactive window is not a feature: the `avm_viewer` example depends on `wi
 `default = ["render"]`.
 
 ```
-src/lib.rs               module root
-src/camera/              camera models, extrinsics
-src/bowl/                bowl geometry and blend weights
-src/depth/               rectification and ground-plane depth
-src/config.rs            calibration JSON loader
-src/test_support.rs     helpers for the in-crate tests   #[cfg(test)]
-src/render/              wgpu render path                 #[cfg(feature = "render")]
-examples/avm_viewer.rs   interactive window (winit)        required-features = ["render"]
-examples/avm_offscreen.rs offscreen PNG render            required-features = ["render"]
-tests/render.rs          render tests, one module per file under tests/render/
-tests/*.rs               single-module suite (dependency_contract)
-tests/fixtures/parity/   reference images for the parity test
+src/
+  bowl/     params, mesh, model, blend, vertex
+  camera/   camera, extrinsics, model/{mod,base,kb,lut,ocam}
+  depth/    rectify, rectification, disparity_depth, ground_depth
+  render/   controller, error, offscreen, gpu/{mod,pipeline,scene}  #[cfg(feature = "render")]
+  config.rs
+  test_support.rs   helpers for the in-crate tests                  #[cfg(test)]
+examples/
+  avm_viewer.rs     window, event loop and input (not in src/)      required-features = ["render"]
+  avm_offscreen.rs  offscreen PNG render                            required-features = ["render"]
+tests/
+  dependency_contract.rs
+  render.rs, render/{offscreen,parity}.rs
+  fixtures/parity/  reference images for the parity test
 ```
 
 The dependency direction is enforced by tests: the library's normal edges never resolve `wgpu` or `naga` without the `render` feature, `winit` is a dev-dependency of the example only, and the CPU-only build never reads a file under `src/render`.
@@ -217,9 +219,10 @@ location 6   vec4  weights0 = (w0, w1, w2, w3)   2 x vec4
 location 7   vec4  weights1 = (w4, w5, w6, w7)
 ```
 
-- **Shader** (`shader.wgsl`): the fragment shader unrolls all 8 cameras explicitly to avoid dynamic sampler-array indexing. Each camera contributes `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k` when `num_cameras > k && w_k > 0.001`.
+- **Shader** (`src/render/shader.wgsl`): the fragment shader unrolls all 8 cameras explicitly to avoid dynamic sampler-array indexing. Each camera contributes `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k` when `num_cameras > k && w_k > 0.001`.
 - **`BowlModel::vertex_buffer()` / `index_buffer()`** produce the packed vertex and index buffers; those two plus the N camera images are the three inputs to `Gpu`/`Scene`, and the images become the N layers of a texture array.
 - **`Gpu` / `Scene`** build the pipeline (color-format parameterised), the camera array, the vertex/index buffers and record one pass per view-projection matrix. Depth is `Depth32Float`, compare `Less`.
+- **Render entry points**: `Gpu::headless(vertices, indices, images)` and `Gpu::for_window(target, size, vertices, indices, images)` build the scene during construction — there is no `with_scene` step, and geometry comes from `BowlModel::vertex_buffer()` / `index_buffer()`. Precondition: `images.len()` must equal the number of cameras baked into `vertices`; extra layers carry zero weights and are dropped, missing layers sample as 0, so either mismatch yields an incomplete frame without an error.
 - **`render_all_views` / `render_all_views_with`** create the adapter, render every view offscreen, and read each frame back as RGBA8 with `TextureReadback`. Without an adapter they return `RenderError::NoAdapter` instead of panicking.
 - View poses and clip planes come from `BowlParams`: `default_view_poses()`, `home_view_pose()`, `clip_planes_for(max_eye_to_target)`. Default view names are `3d_front`, `3d_rear`, `3d_left`, `3d_right`.
 - The scene is drawn with the background colour `BACKGROUND_CLEAR` = RGB(30, 36, 50).
@@ -273,7 +276,7 @@ The parity test renders `examples/data_4` at 960×640 and compares each of the f
 
 GPU-backed tests skip when the machine has no adapter; parity deliberately fails instead of skipping, so a silent GPU-less run cannot claim parity.
 
-## 11. Calibration JSON
+## 11. Config JSON
 
 ```json
 {
@@ -302,7 +305,7 @@ The geometry and blend-weight algorithms are independent of N. The 8-camera cap 
 | Bottleneck | Location | Current state |
 |---|---|---|
 | Vertex attribute layout | `avm_stitch::bowl` slot constants | UV: 4 × vec4 (locations 2-5); weights: 2 × vec4 (locations 6-7) |
-| Fragment shader | `shader.wgsl` | 8 unrolled camera branches |
+| Fragment shader | `src/render/shader.wgsl` | 8 unrolled camera branches |
 
 For 16 cameras:
 
@@ -317,9 +320,8 @@ For 16 cameras:
 - **Depth module is analytic only** — it computes ground-plane depth and predicted disparity from geometry; it does not read images, has no stereo matcher, and currently has no production caller.
 - **QNX is not verified** — no target toolchain run has been performed; the core modules are OS-independent by construction but the GPU path assumes a Vulkan/Metal/DX12 adapter.
 - **Parity fixtures cover one dataset** — `data_4` at 960×640, four views. Other sizes, datasets and camera counts have no reference images.
-- **8-camera GPU layout cap** — see [section 13](#12-extending-beyond-8-cameras).
-- **Deferred refactors** — the migration's known debt is tracked in [`docs/known-debt.md`](docs/known-debt.md).
+- **8-camera GPU layout cap** — see [section 12](#12-extending-beyond-8-cameras).
 
 ## 14. History
 
-This repository was ported from a C++20/OSG implementation. That implementation is no longer in the tree; it is preserved at tag `archive/cpp-implementation`, together with the reference-image driver, for anyone who needs to compare behaviour or regenerate fixtures. The migration test map in `docs/migration-test-mapping.md` records how each original case was ported or exempted.
+This repository was ported from a C++20/OSG implementation. That implementation is no longer in the tree; it is preserved at tag `archive/cpp-implementation`, together with the reference-image driver, for anyone who needs to compare behaviour or regenerate fixtures.

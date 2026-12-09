@@ -21,7 +21,7 @@
 8. [深度模块](#8-深度模块)
 9. [构建与运行](#9-构建与运行)
 10. [验证与对拍](#10-验证与对拍)
-11. [标定 JSON](#11-标定-json)
+11. [配置 JSON](#11-配置-json)
 12. [扩展到 8 路以上](#12-扩展到-8-路以上)
 13. [已知限制](#13-已知限制)
 14. [历史](#14-历史)
@@ -69,18 +69,20 @@ AVM 系统在车辆四周安装 N 路鱼眼相机（FOV 通常 > 180°），相�
 `default = ["render"]`。
 
 ```
-src/lib.rs               模块根
-src/camera/              相机模型、外参
-src/bowl/                碗几何与融合权重
-src/depth/               球面校正与地面深度
-src/config.rs            标定 JSON 加载
-src/test_support.rs     内联测试共用的 helper          #[cfg(test)]
-src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
-examples/avm_viewer.rs   交互窗口（winit）                 required-features = ["render"]
-examples/avm_offscreen.rs 离屏出图（PNG）                  required-features = ["render"]
-tests/render.rs          渲染测试，tests/render/ 下每个文件一个模块
-tests/*.rs               单模块测试（dependency_contract）
-tests/fixtures/parity/   对拍参考图
+src/
+  bowl/     params、mesh、model、blend、vertex
+  camera/   camera、extrinsics、model/{mod,base,kb,lut,ocam}
+  depth/    rectify、rectification、disparity_depth、ground_depth
+  render/   controller、error、offscreen、gpu/{mod,pipeline,scene}  #[cfg(feature = "render")]
+  config.rs
+  test_support.rs   内联测试共用的 helper                          #[cfg(test)]
+examples/
+  avm_viewer.rs     窗口、事件循环与输入（不再在 src/ 里）          required-features = ["render"]
+  avm_offscreen.rs  离屏出 PNG                                      required-features = ["render"]
+tests/
+  dependency_contract.rs
+  render.rs、render/{offscreen,parity}.rs
+  fixtures/parity/  对拍参考图
 ```
 
 依赖方向由测试强制：库的 normal 依赖在不含 `render` feature 时不得出现 `wgpu`、`naga`，`winit` 仅是示例的 dev-dependency，且 CPU-only 构建不会读取 `src/render` 下的任何文件。
@@ -217,9 +219,10 @@ location 6   vec4  weights0 = (w0, w1, w2, w3)   2 x vec4
 location 7   vec4  weights1 = (w4, w5, w6, w7)
 ```
 
-- **Shader**（`shader.wgsl`）：片元 shader 显式展开 8 路相机，避免动态 sampler 数组下标。当 `num_cameras > k && w_k > 0.001` 时，每路贡献 `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k`。
+- **Shader**（`src/render/shader.wgsl`）：片元 shader 显式展开 8 路相机，避免动态 sampler 数组下标。当 `num_cameras > k && w_k > 0.001` 时，每路贡献 `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k`。
 - **`BowlModel::vertex_buffer()` / `index_buffer()`** 产出打包后的顶点与索引缓冲；它与 N 路相机图像一起构成 `Gpu`/`Scene` 的三个输入，图像成为纹理数组的 N 个层。
 - **`Gpu` / `Scene`** 负责管线（颜色格式参数化）、相机数组、顶点/索引缓冲，并为每个视角的投影矩阵录制一次 pass。深度为 `Depth32Float`，比较函数 `Less`。
+- **渲染入口**：`Gpu::headless(vertices, indices, images)` 与 `Gpu::for_window(target, size, vertices, indices, images)` 在构造时就带上场景——没有 `with_scene` 这一步，几何来自 `BowlModel::vertex_buffer()` / `index_buffer()`。前置条件：`images.len()` 必须等于烘焙进 `vertices` 的相机数；多余的层权重为 0 被静默丢弃，缺失的层采样返回 0，两种都会得到不完整的画面而不报错。
 - **`render_all_views` / `render_all_views_with`** 创建适配器、离屏渲染每个视角，并用 `TextureReadback` 按 RGBA8 回读。没有适配器时返回 `RenderError::NoAdapter`，不会 panic。
 - 视角与裁剪面来自 `BowlParams`：`default_view_poses()`、`home_view_pose()`、`clip_planes_for(max_eye_to_target)`。默认视角名为 `3d_front`、`3d_rear`、`3d_left`、`3d_right`。
 - 场景以背景色 `BACKGROUND_CLEAR` = RGB(30, 36, 50) 绘制。
@@ -273,7 +276,7 @@ cargo test --test render
 
 依赖 GPU 的测试在机器没有适配器时跳过；对拍测试故意失败而不跳过，避免无 GPU 的运行悄悄声称通过。
 
-## 11. 标定 JSON
+## 11. 配置 JSON
 
 ```json
 {
@@ -302,7 +305,7 @@ cargo test --test render
 | 瓶颈 | 位置 | 现状 |
 |---|---|---|
 | 顶点属性布局 | `avm_stitch::bowl` 槽常量 | UV：4 × vec4（location 2-5）；权重：2 × vec4（location 6-7） |
-| 片元 shader | `shader.wgsl` | 8 段展开的相机分支 |
+| 片元 shader | `src/render/shader.wgsl` | 8 段展开的相机分支 |
 
 扩展到 16 路：
 
@@ -317,9 +320,8 @@ cargo test --test render
 - **深度模块仅解析** — 它从几何计算地面深度与预测视差；不读取图像，没有立体匹配器，目前没有生产调用方。
 - **QNX 未验证** — 尚未在目标工具链上运行；核心模块在构造上不依赖 OS，但 GPU 路径假定存在 Vulkan/Metal/DX12 适配器。
 - **对拍夹具只覆盖一个数据集** — `data_4`、960×640、四个视角。其他尺寸、数据集与相机数没有参考图。
-- **8 路 GPU 布局上限** — 见[第 13 节](#12-扩展到-8-路以上)。
-- **延后的重构** — 迁移期已知债务记录在 [`docs/known-debt.md`](docs/known-debt.md)。
+- **8 路 GPU 布局上限** — 见[第 12 节](#12-扩展到-8-路以上)。
 
 ## 14. 历史
 
-本仓库由一份 C++20/OSG 实现迁移而来。该实现已从代码树中删除，保留在 tag `archive/cpp-implementation`，连同参考图生成工具一起，供需要对照行为或重建夹具时取用。迁移测试映射记录在 `docs/migration-test-mapping.md`，逐条说明每个原始用例是移植还是豁免。
+本仓库由一份 C++20/OSG 实现迁移而来。该实现已从代码树中删除，保留在 tag `archive/cpp-implementation`，连同参考图生成工具一起，供需要对照行为或重建夹具时取用。
