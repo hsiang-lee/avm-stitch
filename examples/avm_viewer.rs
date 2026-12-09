@@ -35,7 +35,6 @@ struct Args {
 fn parse_args() -> Result<Args, String> {
     let mut data_dir = None;
     let mut frames = None;
-    let mut screenshot = None;
     let mut arguments = std::env::args().skip(1);
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
@@ -47,10 +46,6 @@ fn parse_args() -> Result<Args, String> {
                 let count = NonZeroU32::new(count).ok_or("--frames must be at least 1")?;
                 frames = Some(count);
             }
-            "--screenshot" => {
-                let value = arguments.next().ok_or("--screenshot needs a path")?;
-                screenshot = Some(PathBuf::from(value));
-            }
             option if option.starts_with("--") => {
                 return Err(format!("unknown option {option}"));
             }
@@ -60,10 +55,7 @@ fn parse_args() -> Result<Args, String> {
     }
     Ok(Args {
         data_dir: data_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_DATA_DIR)),
-        options: ViewerOptions {
-            frames,
-            screenshot,
-        },
+        options: ViewerOptions { frames },
     })
 }
 

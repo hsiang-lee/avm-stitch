@@ -7,7 +7,7 @@ Rust package that stitches N fisheye cameras into a 3D AVM (Around View Monitor 
 - **Pure algorithm core** — the `camera`, `bowl`, `depth` and `calibration` modules hold the geometry and camera math with no GPU, no image and no OS dependency, and compile without any feature flag.
 - **Headless rendering** — the `render` feature draws four views offscreen with wgpu, so it runs in containers and CI on any Vulkan/Metal/DX12 adapter (software rasterisers included).
 - **N cameras** — up to 8 by architecture; configuration accepts N ∈ [1, 8]. Typical installs use 4 (front/rear/left/right) or 8 cameras.
-- **Optional window** — the `viewer` feature opens the same scene interactively and can present a fixed number of frames and save a screenshot.
+- **Optional window** — the `viewer` feature opens the same scene interactively and can present a fixed number of frames.
 
 ## Contents
 
@@ -281,10 +281,9 @@ For scripted runs the viewer accepts:
 
 ```bash
 cargo run --example avm_viewer -- examples/data_4 --frames 2
-cargo run --example avm_viewer -- examples/data_4 --frames 1 --screenshot shot.png
 ```
 
-`--frames N` presents N frames and exits; `--screenshot PATH` writes the first presented frame as PNG and fails the run if no frame could be captured. Without a display the viewer exits non-zero with an explicit message.
+`--frames N` presents N frames and exits. Without a display the viewer exits non-zero with an explicit message.
 
 ## 11. Verification and parity
 
@@ -337,7 +336,7 @@ For 16 cameras:
 
 ## 14. Known limitations
 
-- **Windowed output is checked only by the smoke test** — with a display, `tests/windowed_smoke.rs` compares the screenshot byte-for-byte with the offscreen render of the same view; without a display and without `xvfb-run` it skips with an explicit message.
+- **Windowed output is checked only by the smoke test** — with a display, `tests/windowed_smoke.rs` runs the viewer for two frames and checks that it reports the surface size with no wgpu validation error; without a display and without `xvfb-run` it skips with an explicit message.
 - **Depth module is analytic only** — it computes ground-plane depth and predicted disparity from geometry; it does not read images, has no stereo matcher, and currently has no production caller.
 - **QNX is not verified** — no target toolchain run has been performed; the core modules are OS-independent by construction but the GPU path assumes a Vulkan/Metal/DX12 adapter.
 - **Parity fixtures cover one dataset** — `data_4` at 960×640, four views. Other sizes, datasets and camera counts have no reference images.

@@ -1,5 +1,4 @@
 use std::num::NonZeroU32;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::render::gpu::{FrameDrawn, Gpu};
@@ -33,66 +32,32 @@ pub enum ViewerError {
     EventLoop(String),
     #[error("failed to create the window: {0}")]
     Window(String),
-    #[error("failed to write the screenshot: {0}")]
-    Screenshot(String),
     #[error(transparent)]
     Render(#[from] RenderError),
 }
 
-/// A capture that fails inside the GPU path is still a screenshot failure: the
-/// caller asked for a file and the viewer reports that it did not get one.
-fn surface_error(error: RenderError) -> ViewerError {
-    match error {
-        RenderError::Readback(message) => ViewerError::Screenshot(message),
-        other => ViewerError::Render(other),
-    }
-}
-
-/// How the viewer ends: an optional frame budget makes it scriptable, and an
-/// optional screenshot captures the first presented frame.
+/// How the viewer ends: an optional frame budget makes it scriptable.
 pub struct ViewerOptions {
     pub frames: Option<NonZeroU32>,
-    pub screenshot: Option<PathBuf>,
 }
 
-/// A requested screenshot that was never written is a failure, not a quiet
-/// success: the caller asked for a file and the run did not produce one.
-fn verify_capture(requested: Option<&Path>, captured: bool) -> Result<(), ViewerError> {
-    match (requested, captured) {
-        (Some(path), false) => Err(ViewerError::Screenshot(format!(
-            "no frame was captured to {}",
-            path.display()
-        ))),
-        _ => Ok(()),
-    }
-}
-
-/// What one redraw actually did. A surface that is not acquired has neither
-/// presented nor captured anything, so counting it as a frame would let
-/// `--frames N` exit before the image exists.
+/// What one redraw actually did. A surface that is not acquired has not
+/// presented anything, so counting it as a frame would let `--frames N` exit
+/// before a frame reaches the surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct FrameOutcome {
     presented: bool,
-    screenshot: bool,
 }
 
 impl FrameOutcome {
-    /// A frame reached the surface: it spends budget and reports whether a
-    /// screenshot was captured for it.
-    const fn presented(captured: bool) -> Self {
-        Self {
-            presented: true,
-            screenshot: captured,
-        }
+    /// A frame reached the surface: it spends budget.
+    const fn presented() -> Self {
+        Self { presented: true }
     }
 
-    /// No frame reached the surface: it must neither spend budget nor claim a
-    /// screenshot.
+    /// No frame reached the surface: it must not spend budget.
     const fn skipped() -> Self {
-        Self {
-            presented: false,
-            screenshot: false,
-        }
+        Self { presented: false }
     }
 }
 
@@ -145,8 +110,6 @@ pub struct WindowApp {
     frames: Option<NonZeroU32>,
     frames_drawn: u32,
     presented_size: Option<(u32, u32)>,
-    screenshot: Option<PathBuf>,
-    screenshot_taken: bool,
 }
 
 impl WindowApp {
@@ -173,8 +136,6 @@ impl WindowApp {
             frames: options.frames,
             frames_drawn: 0,
             presented_size: None,
-            screenshot: options.screenshot,
-            screenshot_taken: false,
         })
     }
 
@@ -187,10 +148,10 @@ impl WindowApp {
             .run_app(&mut self)
             .map_err(|error| ViewerError::EventLoop(error.to_string()))?;
         self.report();
-        if let Some(error) = self.error {
-            return Err(error);
+        match self.error {
+            Some(error) => Err(error),
+            None => Ok(()),
         }
-        verify_capture(self.screenshot.as_deref(), self.screenshot_taken)
     }
 
     fn report(&self) {
@@ -230,25 +191,9 @@ impl WindowApp {
         let size = window.inner_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
-        let gpu = Gpu::for_window(window.clone(), width, height, self.screenshot.is_some())?
+        let gpu = Gpu::for_window(window.clone(), width, height)?
             .with_scene(&vertices, &indices, &images)?;
         Ok((window, gpu))
-    }
-
-    /// The pixels are the surface's, so a buffer that does not match the window
-    /// size is a failure rather than a file to write.
-    fn write_pixels_to_png(
-        path: &Path,
-        width: u32,
-        height: u32,
-        rgba: Vec<u8>,
-    ) -> Result<(), ViewerError> {
-        let image = image::RgbaImage::from_raw(width, height, rgba)
-            .ok_or_else(|| ViewerError::Screenshot("frame buffer size does not match".into()))?;
-        image
-            .save_with_format(path, image::ImageFormat::Png)
-            .map_err(|error| ViewerError::Screenshot(error.to_string()))?;
-        Ok(())
     }
 
     fn handle_mouse_input(&mut self, button_state: ElementState, button: MouseButton) {
@@ -294,11 +239,6 @@ impl WindowApp {
     }
 
     fn handle_redraw(&mut self, event_loop: &ActiveEventLoop) {
-        let screenshot = if self.screenshot_taken {
-            None
-        } else {
-            self.screenshot.as_deref()
-        };
         let (Some(window), Some(gpu)) = (self.window.as_ref(), self.gpu.as_ref()) else {
             return;
         };
@@ -306,30 +246,20 @@ impl WindowApp {
         let (width, height) = (size.width.max(1), size.height.max(1));
         let spec = self.controller.view_spec(width as f32 / height as f32);
 
-        let outcome = match gpu.draw_surface_frame(&spec, CLEAR, screenshot.is_some()) {
-            Ok(FrameDrawn::Presented { captured }) => {
-                if let (Some(path), Some(rgba)) = (screenshot, captured) {
-                    if let Err(error) = Self::write_pixels_to_png(path, width, height, rgba) {
-                        self.error = Some(error);
-                        event_loop.exit();
-                        return;
-                    }
-                }
-                FrameOutcome::presented(screenshot.is_some())
-            }
+        let outcome = match gpu.draw_surface_frame(&spec, CLEAR) {
+            Ok(FrameDrawn::Presented) => FrameOutcome::presented(),
             Ok(FrameDrawn::Retry) => {
                 window.request_redraw();
                 FrameOutcome::skipped()
             }
             Ok(FrameDrawn::Idle) => FrameOutcome::skipped(),
             Err(error) => {
-                self.error = Some(surface_error(error));
+                self.error = Some(error.into());
                 event_loop.exit();
                 return;
             }
         };
 
-        self.screenshot_taken |= outcome.screenshot;
         if outcome.presented {
             self.presented_size = Some((width, height));
         }
@@ -398,38 +328,18 @@ impl ApplicationHandler for WindowApp {
 mod tests {
     use std::num::NonZeroU32;
 
-    use super::{next_step, verify_capture, FrameOutcome, FrameStep};
+    use super::{next_step, FrameOutcome, FrameStep};
 
-    const PRESENTED: FrameOutcome = FrameOutcome::presented(true);
+    const PRESENTED: FrameOutcome = FrameOutcome::presented();
     const SKIPPED: FrameOutcome = FrameOutcome::skipped();
 
     #[test]
-    fn a_presented_outcome_records_whether_it_captured() {
-        assert_eq!(
-            FrameOutcome::presented(false),
-            FrameOutcome {
-                presented: true,
-                screenshot: false,
-            }
-        );
-        assert_eq!(
-            FrameOutcome::presented(true),
-            FrameOutcome {
-                presented: true,
-                screenshot: true,
-            }
-        );
-    }
-
-    #[test]
-    fn a_skipped_outcome_presents_and_captures_nothing() {
-        let outcome = FrameOutcome::skipped();
-        assert!(!outcome.presented);
-        assert!(!outcome.screenshot);
+    fn a_skipped_outcome_presents_nothing() {
+        assert!(!FrameOutcome::skipped().presented);
     }
 
     /// `Lost`/`Outdated`/`Timeout`/`Occluded` return a skipped outcome: they
-    /// must not spend frame budget or claim a screenshot.
+    /// must not spend frame budget.
     #[test]
     fn a_skipped_redraw_does_not_count_as_a_frame() {
         assert_eq!(
@@ -462,13 +372,5 @@ mod tests {
     fn an_interactive_run_never_self_exits() {
         assert_eq!((1, FrameStep::Idle), next_step(PRESENTED, 0, None));
         assert_eq!((0, FrameStep::Idle), next_step(SKIPPED, 0, None));
-    }
-
-    #[test]
-    fn a_requested_but_missing_screenshot_fails_the_run() {
-        let path = std::path::Path::new("/tmp/never-written.png");
-        assert!(verify_capture(Some(path), false).is_err());
-        assert!(verify_capture(Some(path), true).is_ok());
-        assert!(verify_capture(None, false).is_ok());
     }
 }

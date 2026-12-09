@@ -53,23 +53,11 @@ was left alone, and the condition that should trigger the work.
 ## Long render functions
 
 - **Where**: `src/render/offscreen.rs:59-` (setup, target creation and
-  the per-view loop in one function) and
-  `src/render/window_app.rs:254` / `:293` (draw + present, capture +
-  encode + save).
+  the per-view loop in one function) and `src/render/window_app.rs`
+  (`handle_redraw`: size → view → draw → frame bookkeeping).
 - **Why deferred**: both are linear, single-purpose sequences around GPU calls
   that are hard to unit test; splitting them would mostly move lines.
-- **When to handle**: when MSAA, a second capture format, or a second render
-  target is added.
-
-## `configure_surface` takes five arguments and a mode flag
-
-- **Where**: `src/render/window_app.rs:408` —
-  `(window, surface, adapter, device, want_copy: bool)`, where the bool both
-  changes the surface usage and can fail with a screenshot-domain error.
-- **Why deferred**: there is one caller; the flag only means "this run wants a
-  screenshot".
-- **When to handle**: when a second copy consumer (recording, export) appears or
-  the surface is configured from more than one place.
+- **When to handle**: when MSAA or a second render target is added.
 
 ## Test helpers are duplicated across integration-test binaries
 

@@ -44,7 +44,7 @@ pub enum FrameRequest {
 
 /// One surface frame: what the draw attempt produced.
 pub enum FrameDrawn {
-    Presented { captured: Option<Vec<u8>> },
+    Presented,
     /// Surface lost or outdated; it was reconfigured, ask for another redraw.
     Retry,
     /// Timeout or occluded: no frame this time.
@@ -73,7 +73,6 @@ impl Gpu {
         target: impl Into<wgpu::SurfaceTarget<'static>>,
         width: u32,
         height: u32,
-        want_copy: bool,
     ) -> Result<Self, RenderError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let surface = instance
@@ -89,7 +88,7 @@ impl Gpu {
             format: wgpu::TextureFormat::Rgba8Unorm,
             scene: None,
         };
-        let (config, format) = gpu.surface_config(&surface, width, height, want_copy)?;
+        let (config, format) = gpu.surface_config(&surface, width, height)?;
         gpu.format = format;
         let depth_attachment = gpu.create_depth_attachment(config.width, config.height);
         gpu.surface = Some(SurfaceState {
@@ -130,7 +129,6 @@ impl Gpu {
         surface: &wgpu::Surface<'_>,
         width: u32,
         height: u32,
-        want_copy: bool,
     ) -> Result<(wgpu::SurfaceConfiguration, wgpu::TextureFormat), RenderError> {
         let capabilities = surface.get_capabilities(&self.adapter);
         let format = capabilities
@@ -140,15 +138,8 @@ impl Gpu {
             .find(|format| !format.is_srgb())
             .or_else(|| capabilities.formats.first().copied())
             .ok_or(RenderError::SurfaceUnsupported)?;
-        let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-        if want_copy {
-            if !capabilities.usages.contains(wgpu::TextureUsages::COPY_SRC) {
-                return Err(RenderError::ScreenshotUnsupported);
-            }
-            usage |= wgpu::TextureUsages::COPY_SRC;
-        }
         let config = wgpu::SurfaceConfiguration {
-            usage,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
             color_space: wgpu::SurfaceColorSpace::Auto,
             width: width.max(1),
@@ -265,21 +256,18 @@ impl Gpu {
         self.queue.present(frame);
     }
 
-    /// Acquires the next surface frame, draws `view` into it, optionally reads
-    /// the pixels back, then presents. Nothing about the swapchain leaks out.
+    /// Acquires the next surface frame, draws `view` into it, then presents.
+    /// Nothing about the swapchain leaks out.
     pub fn draw_surface_frame(
         &self,
         view: &ViewSpec,
         clear: wgpu::Color,
-        capture: bool,
     ) -> Result<FrameDrawn, RenderError> {
         let frame = match self.acquire()? {
             FrameRequest::Ready(frame) => frame,
             FrameRequest::Retry => return Ok(FrameDrawn::Retry),
             FrameRequest::Idle => return Ok(FrameDrawn::Idle),
         };
-        let state = self.surface_state();
-        let (width, height) = (state.config.width, state.config.height);
         let color = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -294,21 +282,8 @@ impl Gpu {
             clear,
         )?;
         self.submit(encoder);
-
-        // The copy has to read the very texture the frame presents, so it is
-        // queued before the frame leaves this function.
-        let captured = if capture {
-            let readback = self.readback(width, height);
-            let mut encoder = self.encoder("avm-screenshot-encoder");
-            readback.copy_from_texture(&mut encoder, &frame.texture);
-            self.submit(encoder);
-            Some(readback.read_opaque(self.format())?)
-        } else {
-            None
-        };
-
         self.present(frame);
-        Ok(FrameDrawn::Presented { captured })
+        Ok(FrameDrawn::Presented)
     }
 
     pub fn readback(&self, width: u32, height: u32) -> TextureReadback {

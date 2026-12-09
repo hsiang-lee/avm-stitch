@@ -70,20 +70,6 @@ impl TextureReadback {
     /// Maps the copied texture and returns its pixels in RGBA channel order,
     /// keeping the source alpha channel.
     pub fn read(&self, format: wgpu::TextureFormat) -> Result<Vec<u8>, ReadbackError> {
-        self.read_with_alpha(format, false)
-    }
-
-    /// Like [`Self::read`], but forces an opaque alpha channel, which is what a
-    /// presented surface needs for a screenshot.
-    pub fn read_opaque(&self, format: wgpu::TextureFormat) -> Result<Vec<u8>, ReadbackError> {
-        self.read_with_alpha(format, true)
-    }
-
-    fn read_with_alpha(
-        &self,
-        format: wgpu::TextureFormat,
-        opaque: bool,
-    ) -> Result<Vec<u8>, ReadbackError> {
         let (sender, receiver) = std::sync::mpsc::channel();
         self.buffer
             .slice(..)
@@ -122,7 +108,7 @@ impl TextureReadback {
                     } else {
                         (slot0, slot1, slot2, slot3)
                     };
-                    rgba.extend_from_slice(&[r, g, b, if opaque { 255 } else { a }]);
+                    rgba.extend_from_slice(&[r, g, b, a]);
                 }
             }
         }
