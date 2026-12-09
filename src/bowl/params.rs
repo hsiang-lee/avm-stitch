@@ -94,7 +94,8 @@ impl BowlParams {
         self.grid_step
     }
 
-    pub fn outer_radius(&self) -> f64 {
+    #[cfg(test)]
+    pub(crate) fn outer_radius(&self) -> f64 {
         self.outer_radius
     }
 

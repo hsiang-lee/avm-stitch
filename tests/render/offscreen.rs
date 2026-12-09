@@ -640,7 +640,14 @@ fn vivid_pixels(frame: &[u8]) -> usize {
 #[test]
 fn ship_scale_views_are_not_background() {
     let ship = ship_bowl();
-    assert!(ship.outer_radius() > 450.0, "the fixture must be ship scale");
+    let mesh = ship.generate_block_boat_mesh();
+    let max_radius = (0..mesh.vertex_count())
+        .map(|i| {
+            let v = mesh.vertex(i);
+            v[0].hypot(v[1])
+        })
+        .fold(0.0_f64, f64::max);
+    assert!(max_radius > 450.0, "the fixture must be ship scale");
     let (vertices, indices, images) = ship_scene(&ship);
     let views = default_views(&ship, &ship);
     let Some(frames) = render_views_at(
