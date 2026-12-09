@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::calibration::Calibration;
 use avm_stitch::render::{
-    load_camera_image, render_all_views_with, RenderError, RenderSize, SceneData, ViewSpec,
+    load_camera_image, render_all_views_with, PackedVertex, RenderError, RenderSize, ViewSpec,
     to_render_basis, BACKGROUND_CLEAR,
 };
 
@@ -47,7 +47,9 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
                 .expect("camera image must load")
         })
         .collect();
-    let scene = SceneData::from_bowl_model(&model);
+    let vertices = PackedVertex::vertex_buffer(&model);
+    let indices = PackedVertex::index_buffer(&model);
+    let num_cameras = model.baked_num_cameras();
 
     let poses = bowl.default_view_poses();
     let max_eye = poses
@@ -80,7 +82,9 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
         .collect();
 
     let frames = render_all_views_with(
-        &scene,
+        &vertices,
+        &indices,
+        num_cameras,
         &images,
         &views,
         RenderSize::new(WIDTH, HEIGHT),

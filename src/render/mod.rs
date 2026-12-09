@@ -6,7 +6,6 @@ mod gpu;
 pub mod image_source;
 mod offscreen;
 mod readback;
-mod scene;
 mod target;
 pub mod vertex;
 mod view;
@@ -19,7 +18,6 @@ pub use gpu::{FrameRequest, Gpu, SHADER_SOURCE};
 pub use image_source::{load_camera_image, ImageError};
 pub use offscreen::{render_all_views, render_all_views_with};
 pub use readback::{ReadbackError, TextureReadback};
-pub use scene::SceneData;
 pub use target::{RenderSize, RenderTarget};
 pub use vertex::{
     PackedVertex, VertexAttributes, NUM_UV_SLOTS, NUM_WEIGHT_SLOTS, PACKED_VERTEX_SIZE,

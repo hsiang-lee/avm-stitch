@@ -2,9 +2,8 @@ use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
 use crate::render::error::RenderError;
-use crate::render::scene::SceneData;
 use crate::render::target::RenderTarget;
-use crate::render::vertex::MAX_CAMERAS;
+use crate::render::vertex::{PackedVertex, MAX_CAMERAS};
 use crate::render::view::ViewSpec;
 
 use super::{Gpu, CAMERA_FORMAT};
@@ -22,14 +21,18 @@ struct Uniforms {
 
 /// Validates the scene properties both render paths depend on; the offscreen
 /// path additionally rejects a zero-sized target.
-pub fn validate_scene(scene: &SceneData) -> Result<(), RenderError> {
-    if scene.vertices.is_empty() || scene.indices.is_empty() {
+pub fn validate_scene(
+    vertices: &[PackedVertex],
+    indices: &[u32],
+    num_cameras: usize,
+) -> Result<(), RenderError> {
+    if vertices.is_empty() || indices.is_empty() {
         return Err(RenderError::EmptyScene);
     }
     // The packed layout carries 8 cameras and every active camera needs a layer.
-    if scene.num_cameras > MAX_CAMERAS {
+    if num_cameras > MAX_CAMERAS {
         return Err(RenderError::TooManyCameras {
-            num_cameras: scene.num_cameras,
+            num_cameras,
             max: MAX_CAMERAS,
         });
     }
@@ -50,10 +53,18 @@ pub(crate) struct Scene {
 impl Gpu {
     pub fn with_scene(
         mut self,
-        scene: &SceneData,
+        vertices: &[PackedVertex],
+        indices: &[u32],
+        num_cameras: usize,
         images: &[image::RgbaImage],
     ) -> Result<Self, RenderError> {
-        self.scene = Some(Scene::upload(&self, scene, images)?);
+        self.scene = Some(Scene::upload(
+            &self,
+            vertices,
+            indices,
+            num_cameras,
+            images,
+        )?);
         Ok(self)
     }
 
@@ -98,13 +109,15 @@ impl Gpu {
 impl Scene {
     fn upload(
         gpu: &Gpu,
-        scene: &SceneData,
+        vertices: &[PackedVertex],
+        indices: &[u32],
+        num_cameras: usize,
         images: &[image::RgbaImage],
     ) -> Result<Self, RenderError> {
-        validate_scene(scene)?;
-        if images.len() != scene.num_cameras {
+        validate_scene(vertices, indices, num_cameras)?;
+        if images.len() != num_cameras {
             return Err(RenderError::CameraImageCountMismatch {
-                num_cameras: scene.num_cameras,
+                num_cameras,
                 images: images.len(),
             });
         }
@@ -113,17 +126,17 @@ impl Scene {
         let pipeline = gpu.stitch_pipeline(&pipeline_layout);
         let camera_group = camera_bind_group(&gpu.device, &gpu.queue, images, &camera_layout)?;
         let (uniforms, uniform_group) = uniform_resources(&gpu.device, &uniform_layout);
-        let (vertices, indices) = scene_buffers(&gpu.device, scene);
+        let (vertex_buffer, index_buffer) = scene_buffers(&gpu.device, vertices, indices);
 
         Ok(Self {
             pipeline,
             uniforms,
             uniform_group,
             camera_group,
-            vertices,
-            indices,
-            index_count: scene.indices.len() as u32,
-            num_cameras: scene.num_cameras as u32,
+            vertices: vertex_buffer,
+            indices: index_buffer,
+            index_count: indices.len() as u32,
+            num_cameras: num_cameras as u32,
         })
     }
 
@@ -337,16 +350,17 @@ fn uniform_resources(
 
 fn scene_buffers(
     device: &wgpu::Device,
-    scene: &SceneData,
+    vertices: &[PackedVertex],
+    indices: &[u32],
 ) -> (wgpu::Buffer, wgpu::Buffer) {
     let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("avm-scene-vertices"),
-        contents: bytemuck::cast_slice(&scene.vertices),
+        contents: bytemuck::cast_slice(vertices),
         usage: wgpu::BufferUsages::VERTEX,
     });
     let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("avm-scene-indices"),
-        contents: bytemuck::cast_slice(&scene.indices),
+        contents: bytemuck::cast_slice(indices),
         usage: wgpu::BufferUsages::INDEX,
     });
     (vertex_buffer, index_buffer)

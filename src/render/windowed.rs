@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::render::gpu::{FrameRequest, Gpu};
 use crate::render::{
-    ReadbackError, RenderError, RenderSize, RenderTarget, SceneData, BACKGROUND_CLEAR,
+    PackedVertex, ReadbackError, RenderError, RenderSize, RenderTarget, BACKGROUND_CLEAR,
 };
 use thiserror::Error;
 use winit::application::ApplicationHandler;
@@ -155,7 +155,7 @@ pub struct WindowApp {
     event_loop: Option<EventLoop<()>>,
     /// The CPU-side copy is only needed until the GPU upload; taking it drops the
     /// packed geometry and the camera images.
-    scene: Option<SceneData>,
+    scene: Option<(Vec<PackedVertex>, Vec<u32>, usize)>,
     images: Option<Vec<image::RgbaImage>>,
     controller: OrbitController,
     state: Option<RenderState>,
@@ -171,7 +171,9 @@ pub struct WindowApp {
 
 impl WindowApp {
     pub fn new(
-        scene: SceneData,
+        vertices: Vec<PackedVertex>,
+        indices: Vec<u32>,
+        num_cameras: usize,
         images: Vec<image::RgbaImage>,
         controller: OrbitController,
         options: ViewerOptions,
@@ -181,7 +183,7 @@ impl WindowApp {
         event_loop.set_control_flow(ControlFlow::Wait);
         Ok(Self {
             event_loop: Some(event_loop),
-            scene: Some(scene),
+            scene: Some((vertices, indices, num_cameras)),
             images: Some(images),
             controller,
             state: None,
@@ -224,7 +226,7 @@ impl WindowApp {
     }
 
     fn create_state(&mut self, event_loop: &ActiveEventLoop) -> Result<RenderState, ViewerError> {
-        let scene = self.scene.take().ok_or_else(|| {
+        let (vertices, indices, num_cameras) = self.scene.take().ok_or_else(|| {
             ViewerError::EventLoop("the scene was already uploaded".into())
         })?;
         let images = self.images.take().ok_or_else(|| {
@@ -245,7 +247,7 @@ impl WindowApp {
         let size = window.inner_size();
         let size = RenderSize::new(size.width.max(1), size.height.max(1));
         let gpu = Gpu::for_window(window.clone(), size, self.screenshot.is_some())?
-            .with_scene(&scene, &images)?;
+            .with_scene(&vertices, &indices, num_cameras, &images)?;
         let depth = gpu.depth_view(size);
         Ok(RenderState { window, gpu, depth })
     }

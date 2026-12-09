@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::calibration::Calibration;
 use avm_stitch::render::{
-    load_camera_image, render_all_views_with, RenderSize, SceneData, BACKGROUND_CLEAR,
+    load_camera_image, render_all_views_with, PackedVertex, RenderSize, BACKGROUND_CLEAR,
 };
 use avm_stitch::render::OrbitController;
 
@@ -88,11 +88,15 @@ fn reference_frame(data_dir: &Path, size: RenderSize) -> Vec<u8> {
         .map(|camera| load_camera_image(data_dir.join(camera.image_file())))
         .collect::<Result<Vec<_>, _>>()
         .expect("camera images must load");
-    let scene = SceneData::from_bowl_model(&model);
+    let vertices = PackedVertex::vertex_buffer(&model);
+    let indices = PackedVertex::index_buffer(&model);
+    let num_cameras = model.baked_num_cameras();
     let controller = OrbitController::from_home(&bowl);
     let view = controller.view_spec(size.width as f32 / size.height as f32);
     render_all_views_with(
-        &scene,
+        &vertices,
+        &indices,
+        num_cameras,
         &images,
         &[view],
         RenderSize::new(size.width, size.height),

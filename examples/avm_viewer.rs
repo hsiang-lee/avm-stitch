@@ -4,7 +4,9 @@ use std::process::ExitCode;
 
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::calibration::Calibration;
-use avm_stitch::render::{load_camera_image, OrbitController, SceneData, ViewerOptions, WindowApp};
+use avm_stitch::render::{
+    load_camera_image, OrbitController, PackedVertex, ViewerOptions, WindowApp,
+};
 
 const DEFAULT_DATA_DIR: &str = "examples/data_8";
 
@@ -75,9 +77,11 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .map(|camera| load_camera_image(args.data_dir.join(camera.image_file())))
         .collect::<Result<Vec<_>, _>>()?;
-    let scene = SceneData::from_bowl_model(&model);
+    let vertices = PackedVertex::vertex_buffer(&model);
+    let indices = PackedVertex::index_buffer(&model);
+    let num_cameras = model.baked_num_cameras();
     let controller = OrbitController::from_home(&bowl);
     println!("Controls:  LMB=rotate  RMB=zoom  MMB=pan");
-    WindowApp::new(scene, images, controller, args.options)?.run()?;
+    WindowApp::new(vertices, indices, num_cameras, images, controller, args.options)?.run()?;
     Ok(())
 }

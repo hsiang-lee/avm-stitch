@@ -4,7 +4,7 @@
 use crate::bowl::{BowlModel, BowlParams};
 use crate::camera::Camera;
 use crate::render::{
-    render_all_views_with, to_render_basis, RenderError, RenderSize, SceneData, ViewSpec,
+    render_all_views_with, to_render_basis, PackedVertex, RenderError, RenderSize, ViewSpec,
     BACKGROUND_CLEAR,
 };
 use image::RgbaImage;
@@ -49,7 +49,9 @@ struct NamedView {
 }
 
 struct Configured {
-    scene: SceneData,
+    vertices: Vec<PackedVertex>,
+    indices: Vec<u32>,
+    num_cameras: usize,
     views: Vec<NamedView>,
     output: (u32, u32),
 }
@@ -137,11 +139,15 @@ impl StitchEngine {
         validate(&cameras, bowl)?;
 
         let model = BowlModel::new(bowl, &cameras);
-        let scene = SceneData::from_bowl_model(&model);
+        let vertices = PackedVertex::vertex_buffer(&model);
+        let indices = PackedVertex::index_buffer(&model);
+        let num_cameras = model.baked_num_cameras();
         let views = build_views(bowl, width, height);
 
         self.configured = Some(Configured {
-            scene,
+            vertices,
+            indices,
+            num_cameras,
             views,
             output: (width, height),
         });
@@ -153,9 +159,9 @@ impl StitchEngine {
         images: &[RgbaImage],
     ) -> Result<Vec<(String, RgbaImage)>, EngineError> {
         let configured = self.configured.as_ref().ok_or(EngineError::NotConfigured)?;
-        if images.len() != configured.scene.num_cameras {
+        if images.len() != configured.num_cameras {
             return Err(EngineError::ImageCount {
-                expected: configured.scene.num_cameras,
+                expected: configured.num_cameras,
                 got: images.len(),
             });
         }
@@ -163,7 +169,9 @@ impl StitchEngine {
         let (width, height) = configured.output;
         let specs: Vec<ViewSpec> = configured.views.iter().map(|view| view.spec).collect();
         let frames = render_all_views_with(
-            &configured.scene,
+            &configured.vertices,
+            &configured.indices,
+            configured.num_cameras,
             images,
             &specs,
             RenderSize::new(width, height),
@@ -189,6 +197,6 @@ impl StitchEngine {
     pub fn num_cameras(&self) -> usize {
         self.configured
             .as_ref()
-            .map_or(0, |configured| configured.scene.num_cameras)
+            .map_or(0, |configured| configured.num_cameras)
     }
 }

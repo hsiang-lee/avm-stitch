@@ -1,8 +1,8 @@
 use crate::render::error::RenderError;
 use crate::render::gpu::{validate_scene, Gpu};
-use crate::render::scene::SceneData;
 use crate::render::target::RenderSize;
 use crate::render::target::RenderTarget;
+use crate::render::vertex::PackedVertex;
 use crate::render::view::ViewSpec;
 
 /// Render every view offscreen with an opaque black background.
@@ -10,24 +10,36 @@ use crate::render::view::ViewSpec;
 /// Returns [`RenderError::NoAdapter`] (never panics) when no GPU adapter is
 /// available.
 pub fn render_all_views(
-    scene: &SceneData,
+    vertices: &[PackedVertex],
+    indices: &[u32],
+    num_cameras: usize,
     images: &[image::RgbaImage],
     views: &[ViewSpec],
     size: RenderSize,
 ) -> Result<Vec<Vec<u8>>, RenderError> {
-    render_all_views_with(scene, images, views, size, [0.0, 0.0, 0.0, 1.0])
+    render_all_views_with(
+        vertices,
+        indices,
+        num_cameras,
+        images,
+        views,
+        size,
+        [0.0, 0.0, 0.0, 1.0],
+    )
 }
 
 /// Render every view offscreen and return one RGBA8 frame per view, clearing to
 /// `clear_color` (linear RGBA in `[0, 1]`, matching `wgpu::Color`).
 pub fn render_all_views_with(
-    scene: &SceneData,
+    vertices: &[PackedVertex],
+    indices: &[u32],
+    num_cameras: usize,
     images: &[image::RgbaImage],
     views: &[ViewSpec],
     size: RenderSize,
     clear_color: [f64; 4],
 ) -> Result<Vec<Vec<u8>>, RenderError> {
-    validate_scene(scene)?;
+    validate_scene(vertices, indices, num_cameras)?;
     if size.width == 0 || size.height == 0 {
         return Err(RenderError::InvalidSize {
             width: size.width,
@@ -35,7 +47,7 @@ pub fn render_all_views_with(
         });
     }
 
-    let gpu = Gpu::headless()?.with_scene(scene, images)?;
+    let gpu = Gpu::headless()?.with_scene(vertices, indices, num_cameras, images)?;
     let frame = OffscreenFrame {
         gpu: &gpu,
         targets: OffscreenTargets::new(&gpu, size),
