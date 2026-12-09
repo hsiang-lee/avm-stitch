@@ -231,13 +231,11 @@ impl Gpu {
     /// The window path owns exactly one depth attachment for the surface, kept
     /// in step with the surface configuration by [`Self::resize_surface`].
     fn depth_attachment(&self) -> &wgpu::TextureView {
-        &self.surface_state().depth_attachment
-    }
-
-    fn surface_state(&self) -> &SurfaceState {
-        self.surface
+        &self
+            .surface
             .as_ref()
             .expect("the window render path runs on a surface-backed Gpu")
+            .depth_attachment
     }
 
     pub fn encoder(&self, label: &str) -> wgpu::CommandEncoder {
@@ -247,10 +245,6 @@ impl Gpu {
 
     pub fn submit(&self, encoder: wgpu::CommandEncoder) {
         self.queue.submit([encoder.finish()]);
-    }
-
-    fn present(&self, frame: wgpu::SurfaceTexture) {
-        self.queue.present(frame);
     }
 
     /// Acquires the next surface frame, draws `view` into it, then presents.
@@ -277,7 +271,7 @@ impl Gpu {
             clear,
         )?;
         self.submit(encoder);
-        self.present(frame);
+        self.queue.present(frame);
         Ok(FrameDrawn::Presented)
     }
 

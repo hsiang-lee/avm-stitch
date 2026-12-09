@@ -42,9 +42,15 @@ pub fn render_all_views_with(
     }
 
     let gpu = Gpu::headless()?.with_scene(vertices, indices, images)?;
+    let (color_texture, color_view) = gpu.color_target(width, height);
     let frame = OffscreenFrame {
         gpu: &gpu,
-        targets: OffscreenTargets::new(&gpu, width, height),
+        targets: OffscreenTargets {
+            depth_attachment: gpu.create_depth_attachment(width, height),
+            color_texture,
+            color_view,
+            size: (width, height),
+        },
         clear: wgpu::Color {
             r: clear_color[0],
             g: clear_color[1],
@@ -62,19 +68,6 @@ struct OffscreenTargets {
     color_view: wgpu::TextureView,
     depth_attachment: wgpu::TextureView,
     size: (u32, u32),
-}
-
-impl OffscreenTargets {
-    fn new(gpu: &Gpu, width: u32, height: u32) -> Self {
-        let (color_texture, color_view) = gpu.color_target(width, height);
-        let depth_attachment = gpu.create_depth_attachment(width, height);
-        Self {
-            color_texture,
-            color_view,
-            depth_attachment,
-            size: (width, height),
-        }
-    }
 }
 
 /// One device + one set of targets + one clear colour: everything a single view

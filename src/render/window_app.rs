@@ -100,16 +100,6 @@ impl WindowApp {
         Ok(())
     }
 
-    fn handle_mouse_input(&mut self, button_state: ElementState, button: MouseButton) {
-        let pressed = button_state == ElementState::Pressed;
-        match button {
-            MouseButton::Left => self.controller.press(DragButton::Left, pressed),
-            MouseButton::Right => self.controller.press(DragButton::Right, pressed),
-            MouseButton::Middle => self.controller.press(DragButton::Middle, pressed),
-            _ => {}
-        }
-    }
-
     fn handle_cursor_moved(&mut self, position: PhysicalPosition<f64>) {
         let Some(window) = self.window.as_ref() else {
             return;
@@ -185,7 +175,15 @@ impl ApplicationHandler for WindowApp {
                 state: button_state,
                 button,
                 ..
-            } => self.handle_mouse_input(button_state, button),
+            } => {
+                let pressed = button_state == ElementState::Pressed;
+                match button {
+                    MouseButton::Left => self.controller.press(DragButton::Left, pressed),
+                    MouseButton::Right => self.controller.press(DragButton::Right, pressed),
+                    MouseButton::Middle => self.controller.press(DragButton::Middle, pressed),
+                    _ => {}
+                }
+            }
             WindowEvent::CursorMoved { position, .. } => self.handle_cursor_moved(position),
             WindowEvent::MouseWheel { delta, .. } => self.handle_mouse_wheel(delta),
             WindowEvent::RedrawRequested => self.handle_redraw(event_loop),

@@ -64,7 +64,13 @@ impl Gpu {
         clear: wgpu::Color,
     ) -> Result<(), RenderError> {
         let scene = self.scene.as_ref().ok_or(RenderError::SceneNotPrepared)?;
-        scene.set_view(self, view_proj);
+        let uniforms = Uniforms {
+            view_proj: *view_proj,
+            num_cameras: scene.num_cameras,
+            _pad: [0; 3],
+        };
+        self.queue
+            .write_buffer(&scene.uniforms, 0, bytemuck::bytes_of(&uniforms));
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("avm-scene-pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -103,7 +109,13 @@ impl Scene {
     ) -> Result<Self, RenderError> {
         validate_scene(vertices, indices)?;
         let (uniform_layout, camera_layout) = bind_group_layouts(&gpu.device);
-        let pipeline_layout = pipeline_layout_for(&gpu.device, &uniform_layout, &camera_layout);
+        let pipeline_layout = gpu
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("avm-pipeline-layout"),
+                bind_group_layouts: &[Some(&uniform_layout), Some(&camera_layout)],
+                immediate_size: 0,
+            });
         let pipeline = gpu.stitch_pipeline(&pipeline_layout);
         let camera_group = camera_bind_group(&gpu.device, &gpu.queue, images, &camera_layout)?;
         let (uniforms, uniform_group) = uniform_resources(&gpu.device, &uniform_layout);
@@ -119,16 +131,6 @@ impl Scene {
             index_count: indices.len() as u32,
             num_cameras: images.len() as u32,
         })
-    }
-
-    fn set_view(&self, gpu: &Gpu, view_proj: &[[f32; 4]; 4]) {
-        let uniforms = Uniforms {
-            view_proj: *view_proj,
-            num_cameras: self.num_cameras,
-            _pad: [0; 3],
-        };
-        gpu.queue
-            .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
@@ -178,18 +180,6 @@ fn bind_group_layouts(
         ],
     });
     (uniform_layout, camera_layout)
-}
-
-fn pipeline_layout_for(
-    device: &wgpu::Device,
-    uniform_layout: &wgpu::BindGroupLayout,
-    camera_layout: &wgpu::BindGroupLayout,
-) -> wgpu::PipelineLayout {
-    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("avm-pipeline-layout"),
-        bind_group_layouts: &[Some(uniform_layout), Some(camera_layout)],
-        immediate_size: 0,
-    })
 }
 
 /// Texture array with one layer per camera plus a sampler, bound as group 1.

@@ -35,10 +35,6 @@ pub(crate) struct DragButtons {
 }
 
 impl DragButtons {
-    fn any(&self) -> bool {
-        self.left || self.right || self.middle
-    }
-
     fn mode(&self) -> Option<DragMode> {
         if self.left {
             Some(DragMode::Rotate)
@@ -142,15 +138,6 @@ impl OrbitCamera {
         self.target += shift;
     }
 
-    /// LMB rotates, RMB dollies, MMB pans.
-    fn drag(&mut self, mode: DragMode, delta: (f64, f64), viewport_height: u32) {
-        match mode {
-            DragMode::Rotate => self.rotate(delta.0, delta.1),
-            DragMode::Zoom => self.zoom(-delta.1),
-            DragMode::Pan => self.pan(delta.0, delta.1, viewport_height),
-        }
-    }
-
     /// Column-major view-projection matrix for the WGSL uniform.
     pub fn view_projection(&self, aspect: f32) -> [[f32; 4]; 4] {
         let eye = self.eye();
@@ -193,7 +180,7 @@ impl PointerState {
             DragButton::Right => self.buttons.right = pressed,
             DragButton::Middle => self.buttons.middle = pressed,
         }
-        if !self.buttons.any() {
+        if !self.buttons.left && !self.buttons.right && !self.buttons.middle {
             self.last_cursor = None;
         }
     }
@@ -237,7 +224,11 @@ impl OrbitController {
         let Some(mode) = self.pointer.buttons.mode() else {
             return;
         };
-        self.camera.drag(mode, delta, viewport_height);
+        match mode {
+            DragMode::Rotate => self.camera.rotate(delta.0, delta.1),
+            DragMode::Zoom => self.camera.zoom(-delta.1),
+            DragMode::Pan => self.camera.pan(delta.0, delta.1, viewport_height),
+        }
     }
 
     pub(crate) fn zoom(&mut self, dy: f64) {
