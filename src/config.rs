@@ -238,8 +238,8 @@ fn data_4_derives_bowl_params_from_the_car_block() {
     assert_eq!(2.17, cal.car.width);
     assert_eq!("rear_axle", cal.car.origin_convention);
     let scale = 5.27 / 5.6;
-    assert!((12.6 * scale - bowl.outer_radius()).abs() < 1e-12);
-    assert!((0.2 * scale - bowl.grid_step()).abs() < 1e-12);
+    assert!((12.6 * scale - bowl.outer_radius).abs() < 1e-12);
+    assert!((0.2 * scale - bowl.grid_step).abs() < 1e-12);
     assert!((2.9 / 2.0 - bowl.car_center()[0]).abs() < 1e-12);
     assert_eq!(0.0, bowl.car_center()[1]);
 }
@@ -254,7 +254,7 @@ fn data_4_bakes_a_non_empty_bowl_with_visible_vertices() {
     // Four cameras fill only the first weight slot (cameras 0-3).
     assert_eq!(4, cal.cameras.len());
     assert!(vertices.iter().all(|v| v.weights[1].iter().all(|w| *w == 0.0)));
-    assert!(model.has_visible_vertices());
+    assert!(model.vertex_buffer().iter().any(|v| v.weights.iter().flatten().any(|w| *w > 1e-9)));
 }
 
 #[test]

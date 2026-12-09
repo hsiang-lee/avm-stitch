@@ -46,12 +46,6 @@ impl CameraExtrinsics {
         self.rotation.transpose() * (p_world - self.translation)
     }
 
-    /// Camera frame point to world (VCS): `R P + t`.
-    #[cfg(test)]
-    pub(crate) fn to_world(self, p_cam: Vector3<f64>) -> Vector3<f64> {
-        self.rotation * p_cam + self.translation
-    }
-
     pub fn rotate_world_to_camera(&self, v: Vector3<f64>) -> Vector3<f64> {
         self.rotation.transpose() * v
     }
@@ -85,6 +79,10 @@ impl CameraExtrinsics {
 mod tests {
     use super::*;
 
+    fn to_world(extrinsics: CameraExtrinsics, p_cam: Vector3<f64>) -> Vector3<f64> {
+        extrinsics.rotation * p_cam + extrinsics.translation
+    }
+
     use crate::test_support::{from_rows, vec3};
 
     fn half_angle_rotation() -> [[f64; 3]; 3] {
@@ -117,7 +115,7 @@ mod tests {
     fn to_world_round_trips_to_camera() {
         let extr = from_rows(half_angle_rotation(), [1.0, -2.0, 3.0]);
         let p = vec3(-2.0, 0.5, 4.0);
-        let back = extr.to_world(extr.to_camera(p));
+        let back = to_world(extr, extr.to_camera(p));
         assert!((p[0] - back[0]).abs() < 1e-12);
         assert!((p[1] - back[1]).abs() < 1e-12);
         assert!((p[2] - back[2]).abs() < 1e-12);
@@ -128,7 +126,7 @@ mod tests {
         let extr = from_rows(half_angle_rotation(), [1.0, -2.0, 3.0]);
         let p_cam = vec3(0.3, -0.7, 1.4);
         let expected = matrix(half_angle_rotation()) * p_cam + vec3(1.0, -2.0, 3.0);
-        let got = extr.to_world(p_cam);
+        let got = to_world(extr, p_cam);
         assert_eq!(expected[0], got[0]);
         assert_eq!(expected[1], got[1]);
         assert_eq!(expected[2], got[2]);

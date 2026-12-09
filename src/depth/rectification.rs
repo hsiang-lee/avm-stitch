@@ -8,19 +8,12 @@ use crate::camera::CameraExtrinsics;
 /// right-handed and orthonormal because they are built from a normalised basis.
 #[derive(Clone, Copy, Debug)]
 pub struct RectificationBasis {
-    #[cfg(test)]
-    e1: Vector3<f64>,
     m1: Matrix3<f64>,
     m2: Matrix3<f64>,
     baseline: f64,
 }
 
 impl RectificationBasis {
-    #[cfg(test)]
-    pub(crate) fn e1(&self) -> Vector3<f64> {
-        self.e1
-    }
-
     pub fn m1(&self) -> &Matrix3<f64> {
         &self.m1
     }
@@ -82,8 +75,6 @@ pub fn make_rectification_basis(
     let m2 = m1 * rotation.transpose();
 
     RectificationBasis {
-        #[cfg(test)]
-        e1,
         m1,
         m2,
         baseline,
@@ -146,23 +137,6 @@ impl SphericalGrid {
     }
 }
 
-#[cfg(test)]
-pub(crate) fn sky_up_needs_mirror(
-    basis: &RectificationBasis,
-    a: &CameraExtrinsics,
-    height: usize,
-) -> bool {
-    let sky = Vector3::new(0.0, 0.0, 1.0);
-    let phi = phi_deg(rectified_direction(basis, sky, a, CameraSide::First));
-    let half = if height > 0 { 0.5 * height as f64 } else { 360.0 };
-    let row = if height > 1 {
-        (phi + 180.0) * (height - 1) as f64 / 360.0
-    } else {
-        0.0
-    };
-    row >= half
-}
-
 /// Names the camera of the rectified stereo pair a direction belongs to, so a
 /// swapped side cannot be written as a bare boolean.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -209,6 +183,22 @@ pub fn phi_deg(dir_c: Vector3<f64>) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sky_up_needs_mirror(
+        basis: &RectificationBasis,
+        a: &CameraExtrinsics,
+        height: usize,
+    ) -> bool {
+        let sky = Vector3::new(0.0, 0.0, 1.0);
+        let phi = phi_deg(rectified_direction(basis, sky, a, CameraSide::First));
+        let half = if height > 0 { 0.5 * height as f64 } else { 360.0 };
+        let row = if height > 1 {
+            (phi + 180.0) * (height - 1) as f64 / 360.0
+        } else {
+            0.0
+        };
+        row >= half
+    }
 
 fn vec3(x: f64, y: f64, z: f64) -> Vector3<f64> {
     Vector3::new(x, y, z)
@@ -318,7 +308,9 @@ fn baseline_points_from_a_to_b() {
     let v = a
         .rotate_world_to_camera(b.position() - a.position())
         .normalize();
-    assert!(basis.e1().dot(&v) > 0.999);
+    let m1 = basis.m1();
+    let e1 = Vector3::new(m1[(0, 0)], m1[(0, 1)], m1[(0, 2)]);
+    assert!(e1.dot(&v) > 0.999);
 }
 
 #[test]

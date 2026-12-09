@@ -37,12 +37,12 @@ pub struct ClipPlanes {
 pub struct BowlParams {
     car_length: f64,
     car_width: f64,
-    flat_platform_radius: f64,
-    grid_step: f64,
-    outer_radius: f64,
-    slope_coefficient: f64,
-    height_exponent: f64,
-    max_height: f64,
+    pub(crate) flat_platform_radius: f64,
+    pub(crate) grid_step: f64,
+    pub(crate) outer_radius: f64,
+    pub(crate) slope_coefficient: f64,
+    pub(crate) height_exponent: f64,
+    pub(crate) max_height: f64,
     car_center: [f64; 2],
 }
 
@@ -87,36 +87,6 @@ impl BowlParams {
             8.6 * scale,
             [axis_x / 2.0, 0.0],
         )
-    }
-
-    #[cfg(test)]
-    pub(crate) fn grid_step(&self) -> f64 {
-        self.grid_step
-    }
-
-    #[cfg(test)]
-    pub(crate) fn outer_radius(&self) -> f64 {
-        self.outer_radius
-    }
-
-    #[cfg(test)]
-    pub(crate) fn flat_platform_radius(&self) -> f64 {
-        self.flat_platform_radius
-    }
-
-    #[cfg(test)]
-    pub(crate) fn slope_coefficient(&self) -> f64 {
-        self.slope_coefficient
-    }
-
-    #[cfg(test)]
-    pub(crate) fn height_exponent(&self) -> f64 {
-        self.height_exponent
-    }
-
-    #[cfg(test)]
-    pub(crate) fn max_height(&self) -> f64 {
-        self.max_height
     }
 
     pub fn car_center(&self) -> [f64; 2] {
@@ -270,10 +240,6 @@ impl BowlParams {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn home_view_distance(&self) -> f64 {
-        12.0 * self.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS
-    }
 }
 
 /// Central-difference normals of the height field (flat areas point up).
@@ -350,6 +316,10 @@ fn compute_bowl_normals(
 mod tests {
     use super::*;
 
+    fn home_view_distance(params: &BowlParams) -> f64 {
+        12.0 * params.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS
+    }
+
     fn bowl_at_scale(scale: f64, car_center: [f64; 2]) -> BowlParams {
         BowlParams::new(
             2.0,
@@ -367,7 +337,7 @@ mod tests {
     #[test]
     fn home_view_pose_agrees_with_the_hand_built_scale() {
         for params in [bowl_at_scale(1.0, [0.0; 2]), bowl_at_scale(2.5, [0.0; 2])] {
-            let s = params.outer_radius() / CALIBRATED_ANCHOR_OUTER_RADIUS;
+            let s = params.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS;
             let via_bowl = params.home_view_pose();
             let hand_built = (
                 "",
@@ -383,7 +353,7 @@ mod tests {
                 assert_eq!(hand_built.3[k], via_bowl.up[k], "up {k}");
             }
             assert_eq!(hand_built.4, via_bowl.fovy_deg);
-            assert_eq!(12.0 * s, params.home_view_distance());
+            assert_eq!(12.0 * s, home_view_distance(&params));
         }
     }
 
@@ -552,7 +522,7 @@ mod tests {
             BowlParams::for_car_size(5.6, 2.2, 2.9),
             BowlParams::for_car_size(12.6, 5.0, 6.3),
         ] {
-            let s = params.outer_radius() / CALIBRATED_ANCHOR_OUTER_RADIUS;
+            let s = params.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS;
             let via_bowl = params.default_view_poses();
             let [cx, cy] = params.car_center();
             let z_ground = 0.2 * s;
@@ -655,12 +625,12 @@ mod tests {
     #[test]
     fn accessors_round_trip() {
         let p = BowlParams::new(4.0, 2.0, 0.5, 0.2, 12.6, 0.09, 2.2, 8.6, [1.5, 0.0]);
-        assert_eq!(0.5, p.flat_platform_radius());
-        assert_eq!(0.2, p.grid_step());
-        assert_eq!(12.6, p.outer_radius());
-        assert_eq!(0.09, p.slope_coefficient());
-        assert_eq!(2.2, p.height_exponent());
-        assert_eq!(8.6, p.max_height());
+        assert_eq!(0.5, p.flat_platform_radius);
+        assert_eq!(0.2, p.grid_step);
+        assert_eq!(12.6, p.outer_radius);
+        assert_eq!(0.09, p.slope_coefficient);
+        assert_eq!(2.2, p.height_exponent);
+        assert_eq!(8.6, p.max_height);
         assert_eq!(1.5, p.car_center()[0]);
         assert_eq!(0.0, p.car_center()[1]);
         assert!((0.4135312 - p.bowl_height(2.0)).abs() < 1e-6);
@@ -709,22 +679,22 @@ mod tests {
         let modified = BowlParams::new(
             5.6,
             2.2,
-            original.flat_platform_radius(),
+            original.flat_platform_radius,
             0.0,
-            original.outer_radius(),
-            original.slope_coefficient(),
-            original.height_exponent(),
-            original.max_height(),
+            original.outer_radius,
+            original.slope_coefficient,
+            original.height_exponent,
+            original.max_height,
             original.car_center(),
         );
 
-        assert_eq!(0.0, modified.grid_step());
-        assert_eq!(0.2, original.grid_step());
-        assert_eq!(2.0, original.flat_platform_radius());
-        assert_eq!(12.6, original.outer_radius());
-        assert_eq!(0.09, original.slope_coefficient());
-        assert_eq!(2.2, original.height_exponent());
-        assert_eq!(8.6, original.max_height());
+        assert_eq!(0.0, modified.grid_step);
+        assert_eq!(0.2, original.grid_step);
+        assert_eq!(2.0, original.flat_platform_radius);
+        assert_eq!(12.6, original.outer_radius);
+        assert_eq!(0.09, original.slope_coefficient);
+        assert_eq!(2.2, original.height_exponent);
+        assert_eq!(8.6, original.max_height);
         assert_eq!(1.45, original.car_center()[0]);
         assert_eq!(0.0, original.car_center()[1]);
     }
@@ -733,12 +703,12 @@ mod tests {
     fn for_car_size_scales_lengths_linearly_and_slope_inversely() {
         let p1 = BowlParams::for_car_size(5.6, 2.2, 2.9);
         let p2 = BowlParams::for_car_size(11.2, 2.2, 2.9);
-        assert!((2.0 - p2.outer_radius() / p1.outer_radius()).abs() < 1e-12);
-        assert!((2.0 - p2.grid_step() / p1.grid_step()).abs() < 1e-12);
-        assert!((2.0 - p2.flat_platform_radius() / p1.flat_platform_radius()).abs() < 1e-12);
-        assert!((2.0 - p2.max_height() / p1.max_height()).abs() < 1e-12);
+        assert!((2.0 - p2.outer_radius / p1.outer_radius).abs() < 1e-12);
+        assert!((2.0 - p2.grid_step / p1.grid_step).abs() < 1e-12);
+        assert!((2.0 - p2.flat_platform_radius / p1.flat_platform_radius).abs() < 1e-12);
+        assert!((2.0 - p2.max_height / p1.max_height).abs() < 1e-12);
         assert!(
-            (2.0f64.powf(-1.2) - p2.slope_coefficient() / p1.slope_coefficient()).abs() < 1e-12
+            (2.0f64.powf(-1.2) - p2.slope_coefficient / p1.slope_coefficient).abs() < 1e-12
         );
     }
 
@@ -748,7 +718,7 @@ mod tests {
         let mesh = p.generate_block_boat_mesh();
 
         assert!(mesh.vertex_count() > 0);
-        assert_eq!(mesh.vertex_count(), mesh.normal_count());
+        assert_eq!(mesh.vertex_count(), mesh.normals.len());
         assert!(mesh.triangle_count() > 0);
         assert_eq!(0, mesh.triangle_count() % 2);
         assert!(mesh.triangle_count() >= 2);
@@ -756,9 +726,9 @@ mod tests {
         for i in 0..mesh.vertex_count() {
             let v = mesh.vertex(i);
             assert!(v[2] >= 0.0);
-            assert!(v[2] <= p.max_height() + 1e-9);
+            assert!(v[2] <= p.max_height + 1e-9);
         }
-        for i in 0..mesh.normal_count() {
+        for i in 0..mesh.normals.len() {
             let n = mesh.normal(i);
             let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
             assert!((1.0 - len).abs() < 1e-9);
@@ -777,7 +747,7 @@ mod tests {
         assert!(mesh.vertex_count() > 0);
         for i in 0..mesh.vertex_count() {
             let v = mesh.vertex(i);
-            assert!(p.distance_from_flat_platform(v[0], v[1]) <= p.outer_radius() + 1e-9);
+            assert!(p.distance_from_flat_platform(v[0], v[1]) <= p.outer_radius + 1e-9);
         }
     }
 
@@ -788,7 +758,7 @@ mod tests {
         let model = BowlModel::new(&p, &make_default_kb_cameras());
 
         assert_eq!(mesh.vertex_count(), model.mesh().vertex_count());
-        assert_eq!(mesh.normal_count(), model.mesh().normal_count());
+        assert_eq!(mesh.normals.len(), model.mesh().normals.len());
         assert_eq!(mesh.triangle_count(), model.mesh().triangle_count());
 
         for i in 0..model.mesh().vertex_count() {
@@ -803,16 +773,16 @@ mod tests {
     #[test]
     fn car_anchor_is_exact_regression_to_old_default() {
         let p = BowlParams::for_car_size(5.6, 2.2, 2.9);
-        assert_eq!(12.6, p.outer_radius());
-        assert_eq!(2.0, p.flat_platform_radius());
-        assert_eq!(0.2, p.grid_step());
-        assert_eq!(8.6, p.max_height());
-        assert_eq!(0.09, p.slope_coefficient());
-        assert_eq!(2.2, p.height_exponent());
-        let rd_star = (p.max_height() / p.slope_coefficient()).powf(1.0 / p.height_exponent());
+        assert_eq!(12.6, p.outer_radius);
+        assert_eq!(2.0, p.flat_platform_radius);
+        assert_eq!(0.2, p.grid_step);
+        assert_eq!(8.6, p.max_height);
+        assert_eq!(0.09, p.slope_coefficient);
+        assert_eq!(2.2, p.height_exponent);
+        let rd_star = (p.max_height / p.slope_coefficient).powf(1.0 / p.height_exponent);
         assert!((7.9454 - rd_star).abs() < 1e-4);
-        assert!((0.6306 - rd_star / p.outer_radius()).abs() < 1e-4);
-        assert!(rd_star < p.outer_radius());
+        assert!((0.6306 - rd_star / p.outer_radius).abs() < 1e-4);
+        assert!(rd_star < p.outer_radius);
         assert_eq!(1.45, p.car_center()[0]);
         assert_eq!(0.0, p.car_center()[1]);
     }
@@ -821,18 +791,18 @@ mod tests {
     fn linear_similarity_doubling_length_doubles_all_lengths() {
         let p1 = BowlParams::for_car_size(5.6, 2.2, 2.9);
         let p2 = BowlParams::for_car_size(11.2, 2.2, 2.9);
-        assert!(p1.slope_coefficient() > 0.0);
-        assert!(p1.max_height() > 0.0);
-        assert!(p1.grid_step() > 0.0);
-        assert!(p1.flat_platform_radius() > 0.0);
-        assert!(p1.outer_radius() > 0.0);
-        assert!((2.0 - p2.outer_radius() / p1.outer_radius()).abs() < 1e-9);
-        assert!((2.0 - p2.flat_platform_radius() / p1.flat_platform_radius()).abs() < 1e-9);
-        assert!((2.0 - p2.grid_step() / p1.grid_step()).abs() < 1e-9);
-        assert!((2.0 - p2.max_height() / p1.max_height()).abs() < 1e-9);
-        assert_eq!(p1.height_exponent(), p2.height_exponent());
-        assert_eq!(2.2, p1.height_exponent());
-        assert!((2.0f64.powf(-1.2) - p2.slope_coefficient() / p1.slope_coefficient()).abs() < 1e-9);
+        assert!(p1.slope_coefficient > 0.0);
+        assert!(p1.max_height > 0.0);
+        assert!(p1.grid_step > 0.0);
+        assert!(p1.flat_platform_radius > 0.0);
+        assert!(p1.outer_radius > 0.0);
+        assert!((2.0 - p2.outer_radius / p1.outer_radius).abs() < 1e-9);
+        assert!((2.0 - p2.flat_platform_radius / p1.flat_platform_radius).abs() < 1e-9);
+        assert!((2.0 - p2.grid_step / p1.grid_step).abs() < 1e-9);
+        assert!((2.0 - p2.max_height / p1.max_height).abs() < 1e-9);
+        assert_eq!(p1.height_exponent, p2.height_exponent);
+        assert_eq!(2.2, p1.height_exponent);
+        assert!((2.0f64.powf(-1.2) - p2.slope_coefficient / p1.slope_coefficient).abs() < 1e-9);
     }
 
     #[test]
@@ -841,15 +811,15 @@ mod tests {
         let mut ref_ratio = 0.0;
         for l in scales {
             let p = BowlParams::for_car_size(l, 2.2, l / 2.0);
-            let rd_star = (p.max_height() / p.slope_coefficient()).powf(1.0 / p.height_exponent());
-            let opening = rd_star / p.outer_radius();
+            let rd_star = (p.max_height / p.slope_coefficient).powf(1.0 / p.height_exponent);
+            let opening = rd_star / p.outer_radius;
             if ref_ratio == 0.0 {
                 ref_ratio = opening;
                 assert!((0.63 - ref_ratio).abs() < 0.63 * 0.01, "anchor opening");
             } else {
                 assert!((ref_ratio - opening).abs() < ref_ratio * 1e-9, "L={l}");
             }
-            assert!(rd_star < p.outer_radius(), "L={l}");
+            assert!(rd_star < p.outer_radius, "L={l}");
         }
     }
 
@@ -862,9 +832,9 @@ mod tests {
         ];
         for (length, width, axis_x) in cars {
             let p = BowlParams::for_car_size(length, width, axis_x);
-            let rim_z = |rd: f64| (p.slope_coefficient() * rd.powf(p.height_exponent())).min(p.max_height());
-            let rd_long = p.outer_radius() - (length / 2.0 + p.flat_platform_radius());
-            let rd_lat = p.outer_radius() - (width / 2.0 + p.flat_platform_radius());
+            let rim_z = |rd: f64| (p.slope_coefficient * rd.powf(p.height_exponent)).min(p.max_height);
+            let rd_long = p.outer_radius - (length / 2.0 + p.flat_platform_radius);
+            let rd_lat = p.outer_radius - (width / 2.0 + p.flat_platform_radius);
             assert!(rd_long > 0.0, "L={length}");
             assert!(rd_lat > 0.0, "L={length}");
             let (z_long, z_lat) = (rim_z(rd_long), rim_z(rd_lat));
@@ -877,22 +847,22 @@ mod tests {
     #[test]
     fn ship_scale_covers_the_camera_ring() {
         let p = BowlParams::for_car_size(211.583, 53.453, 116.371);
-        assert!(p.outer_radius() >= 150.0);
-        let rd_star = (p.max_height() / p.slope_coefficient()).powf(1.0 / p.height_exponent());
+        assert!(p.outer_radius >= 150.0);
+        let rd_star = (p.max_height / p.slope_coefficient).powf(1.0 / p.height_exponent);
         assert!(rd_star >= 155.0);
-        assert!(rd_star <= p.outer_radius());
+        assert!(rd_star <= p.outer_radius);
         assert_eq!(58.1855, p.car_center()[0]);
         assert_eq!(0.0, p.car_center()[1]);
-        assert!(p.grid_step() > 0.0);
-        assert!(p.slope_coefficient() > 0.0);
-        assert!(p.max_height() > 0.0);
-        assert_eq!(2.2, p.height_exponent());
+        assert!(p.grid_step > 0.0);
+        assert!(p.slope_coefficient > 0.0);
+        assert!(p.max_height > 0.0);
+        assert_eq!(2.2, p.height_exponent);
     }
 
     #[test]
     fn ship_scale_all_eight_cameras_see_bowl_with_weight() {
         let p = BowlParams::for_car_size(211.583, 53.453, 116.371);
-        assert!(p.outer_radius() >= 150.0);
+        assert!(p.outer_radius >= 150.0);
         let cam_xy: [[f64; 2]; 8] = [
             [96.71248, 0.0],
             [75.55415, 25.65737],
@@ -929,7 +899,7 @@ mod tests {
     fn grid_topology_stays_126_by_126_across_scales() {
         for l in [5.6, 18.0, 211.583, 423.166] {
             let p = BowlParams::for_car_size(l, 2.2, l / 2.0);
-            let ratio = p.outer_radius() / p.grid_step();
+            let ratio = p.outer_radius / p.grid_step;
             assert!((63.0 - ratio).abs() < 1.0, "L={l}");
             let rows = (ratio.round() as i64) * 2;
             assert_eq!(126, rows, "L={l}");
@@ -978,19 +948,19 @@ mod tests {
         assert_eq!(4, poses.len());
         assert_eq!("3d_front", poses[0].name);
         assert!(
-            (p.outer_radius() / CALIBRATED_ANCHOR_OUTER_RADIUS * 5.8 + p.car_center()[0]
+            (p.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS * 5.8 + p.car_center()[0]
                 - poses[0].position[0])
                 .abs()
                 < 1e-12
         );
         assert!(
-            (12.0 * p.outer_radius() / CALIBRATED_ANCHOR_OUTER_RADIUS - p.home_view_distance())
+            (12.0 * p.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS - home_view_distance(&p))
                 .abs()
                 < 1e-12
         );
         assert_eq!(
             p.home_view_pose().position[2],
-            6.0 * p.outer_radius() / CALIBRATED_ANCHOR_OUTER_RADIUS - p.car_center()[1]
+            6.0 * p.outer_radius / CALIBRATED_ANCHOR_OUTER_RADIUS - p.car_center()[1]
         );
     }
 
@@ -1000,7 +970,7 @@ mod tests {
         let planes = p.clip_planes_for(7.0);
         assert!(planes.near > 0.0);
         assert!(planes.near < planes.far);
-        let expected_far = 5.3553572528096565 * (7.0 + p.outer_radius());
+        let expected_far = 5.3553572528096565 * (7.0 + p.outer_radius);
         assert!((expected_far - planes.far).abs() < 1e-9);
     }
 }

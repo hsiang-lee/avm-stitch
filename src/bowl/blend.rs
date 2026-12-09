@@ -58,11 +58,6 @@ impl BlendWeightsCalculator {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn with_default_pole(cameras: &[Camera]) -> Self {
-        Self::new(cameras, [0.0, 0.0])
-    }
-
     /// Per-original-index blend weights for a world position.
     pub fn weights_for(&self, world_position: [f64; 3]) -> Vec<f64> {
         if self.num_cameras == 0 {
@@ -236,13 +231,13 @@ mod tests {
     use crate::test_support::{make_default_kb_cameras, wrap_kb_side_cameras};
 
     fn calculator_default() -> BlendWeightsCalculator {
-        BlendWeightsCalculator::with_default_pole(&make_default_kb_cameras())
+        BlendWeightsCalculator::new(&make_default_kb_cameras(), [0.0, 0.0])
     }
 
     #[test]
     fn default_pole_matches_explicit_zero_pole() {
         let cams = make_default_kb_cameras();
-        let calc_default = BlendWeightsCalculator::with_default_pole(&cams);
+        let calc_default = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
         let calc_explicit = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
         let a = calc_default.weights_for([5.0, 0.0, 0.0]);
         let b = calc_explicit.weights_for([5.0, 0.0, 0.0]);
@@ -321,7 +316,7 @@ mod tests {
     #[test]
     fn eight_camera_weights_sum_to_one_everywhere() {
         let cams = wrap_kb_side_cameras(&[0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0]);
-        let calc = BlendWeightsCalculator::with_default_pole(&cams);
+        let calc = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
         let points = [
             [5.0, 0.0, 0.0],
             [0.0, 5.0, 0.0],
@@ -345,7 +340,7 @@ mod tests {
     #[test]
     fn three_camera_arbitrary_spacing_weights_sum_to_one() {
         let cams = wrap_kb_side_cameras(&[0.0, 120.0, 240.0]);
-        let calc = BlendWeightsCalculator::with_default_pole(&cams);
+        let calc = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
         let points = [
             [5.0, 0.0, 0.0],
             [0.0, 5.0, 0.0],
@@ -382,7 +377,7 @@ mod tests {
     #[test]
     fn single_camera_always_has_full_weight() {
         let cams = wrap_kb_side_cameras(&[0.0]);
-        let calc = BlendWeightsCalculator::with_default_pole(&cams);
+        let calc = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
         let weights = calc.weights_for([5.0, 0.0, 0.0]);
         assert_eq!(1, weights.len());
         assert!((1.0 - weights[0]).abs() < 1e-9);
@@ -390,14 +385,14 @@ mod tests {
 
     #[test]
     fn empty_camera_list_returns_empty_weights() {
-        let calc = BlendWeightsCalculator::with_default_pole(&[]);
+        let calc = BlendWeightsCalculator::new(&[], [0.0, 0.0]);
         assert!(calc.weights_for([0.0, 0.0, 0.0]).is_empty());
     }
 
     #[test]
     fn normalize_weights_scales_blend_weights_by_edge_factor() {
         let cams = wrap_kb_side_cameras(&[0.0, 180.0]);
-        let calc = BlendWeightsCalculator::with_default_pole(&cams);
+        let calc = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
         let mut normalized = [0.0f32; 2];
         calc.normalize_weights(&[0.6, 0.4], &[1.0, 0.5], &mut normalized);
         assert!((0.75f32 - normalized[0]).abs() < 1e-6);
@@ -407,7 +402,7 @@ mod tests {
     #[test]
     fn normalize_weights_falls_back_to_edge_factors_when_blend_is_zero() {
         let cams = wrap_kb_side_cameras(&[0.0, 180.0]);
-        let calc = BlendWeightsCalculator::with_default_pole(&cams);
+        let calc = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
         let mut normalized = [0.0f32; 2];
         calc.normalize_weights(&[0.0, 0.0], &[0.25, 0.75], &mut normalized);
         assert!((0.25f32 - normalized[0]).abs() < 1e-6);
@@ -417,7 +412,7 @@ mod tests {
     #[test]
     fn normalize_weights_drops_a_gated_camera_share() {
         let cams = wrap_kb_side_cameras(&[0.0, 180.0]);
-        let calc = BlendWeightsCalculator::with_default_pole(&cams);
+        let calc = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
         let mut normalized = [0.0f32; 2];
         calc.normalize_weights(&[0.5, 0.5], &[0.0, 1.0], &mut normalized);
         assert_eq!(0.0f32, normalized[0]);
@@ -427,7 +422,7 @@ mod tests {
     #[test]
     fn normalize_weights_leaves_output_untouched_without_visible_camera() {
         let cams = wrap_kb_side_cameras(&[0.0, 180.0]);
-        let calc = BlendWeightsCalculator::with_default_pole(&cams);
+        let calc = BlendWeightsCalculator::new(&cams, [0.0, 0.0]);
         let mut normalized = [0.0f32; 2];
         calc.normalize_weights(&[0.0, 0.0], &[0.0, 0.0], &mut normalized);
         assert_eq!(0.0f32, normalized[0]);

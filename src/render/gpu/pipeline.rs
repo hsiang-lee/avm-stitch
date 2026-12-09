@@ -279,7 +279,7 @@ mod tests {
 
         let vertices = model.vertex_buffer();
         let indices = model.index_buffer();
-        let num_cameras = model.baked_num_cameras();
+        let num_cameras = model.baked_vertex(0).weight.len();
         assert_eq!(model.mesh().vertex_count(), vertices.len());
         assert_eq!(model.mesh().triangle_count() * 3, indices.len());
         assert_eq!(2, num_cameras);

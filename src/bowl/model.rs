@@ -91,14 +91,6 @@ impl BowlModel {
         &self.mesh
     }
 
-    #[cfg(test)]
-    pub(crate) fn baked_num_cameras(&self) -> usize {
-        self.baked_vertices
-            .first()
-            .map(|v| v.weight.len())
-            .unwrap_or(0)
-    }
-
     pub(crate) fn baked_vertex(&self, i: usize) -> &BakedVertex {
         &self.baked_vertices[i]
     }
@@ -126,18 +118,6 @@ impl BowlModel {
         indices
     }
 
-    #[cfg(test)]
-    pub(crate) fn has_visible_vertices(&self) -> bool {
-        let num_cameras = self.baked_num_cameras();
-        self.baked_vertices.iter().any(|baked_vertex| {
-            let weight_sum: f64 = baked_vertex.weight[..num_cameras]
-                .iter()
-                .copied()
-                .map(f64::from)
-                .sum();
-            weight_sum > 1e-9
-        })
-    }
 }
 
 #[cfg(test)]
@@ -183,10 +163,10 @@ mod tests {
             4.0,
             0.5,
             0.2,
-            derived.outer_radius(),
-            derived.slope_coefficient(),
-            derived.height_exponent(),
-            derived.max_height(),
+            derived.outer_radius,
+            derived.slope_coefficient,
+            derived.height_exponent,
+            derived.max_height,
             [1.55, 0.0],
         );
         let flat_x = 6.0 / 2.0 + 0.5;
@@ -226,12 +206,12 @@ mod tests {
         let params = BowlParams::new(
             5.6,
             2.2,
-            derived.flat_platform_radius(),
-            derived.grid_step(),
-            derived.outer_radius(),
-            derived.slope_coefficient(),
-            derived.height_exponent(),
-            derived.max_height(),
+            derived.flat_platform_radius,
+            derived.grid_step,
+            derived.outer_radius,
+            derived.slope_coefficient,
+            derived.height_exponent,
+            derived.max_height,
             [1.45, 0.0],
         );
         let model = BowlModel::new(&params, &make_default_kb_cameras());
@@ -290,7 +270,7 @@ mod tests {
         let p = car_bowl_centered();
         let model = BowlModel::new(&p, &make_default_kb_cameras());
         assert!(model.mesh().vertex_count() > 0);
-        let outer_radius = p.outer_radius();
+        let outer_radius = p.outer_radius;
         for i in 0..model.mesh().vertex_count() {
             let v = model.mesh().vertex(i);
             assert!(v[0] >= -outer_radius - 1e-9);
@@ -305,7 +285,7 @@ mod tests {
         let model = BowlModel::new(&car_bowl_centered(), &make_default_kb_cameras());
         assert!(model.mesh().vertex_count() > 0);
         assert!(model.mesh().triangle_count() > 0);
-        assert_eq!(model.mesh().vertex_count(), model.mesh().normal_count());
+        assert_eq!(model.mesh().vertex_count(), model.mesh().normals.len());
     }
 
     #[test]
@@ -319,8 +299,8 @@ mod tests {
         xs.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
         assert!(xs.len() >= 2);
         assert_eq!(127, xs.len());
-        assert!((p.grid_step() - (xs[1] - xs[0])).abs() < 1e-9);
-        assert!((2.0 * p.outer_radius() - (xs[xs.len() - 1] - xs[0])).abs() < 1e-9);
+        assert!((p.grid_step - (xs[1] - xs[0])).abs() < 1e-9);
+        assert!((2.0 * p.outer_radius - (xs[xs.len() - 1] - xs[0])).abs() < 1e-9);
     }
 
     #[test]
@@ -344,7 +324,7 @@ mod tests {
         for i in 0..model.mesh().vertex_count() {
             let v = model.mesh().vertex(i);
             assert!(v[2] >= 0.0);
-            assert!(v[2] <= p.max_height() + 1e-9);
+            assert!(v[2] <= p.max_height + 1e-9);
         }
     }
 
@@ -357,9 +337,9 @@ mod tests {
             0.5,
             0.2,
             12.6,
-            derived.slope_coefficient(),
-            derived.height_exponent(),
-            derived.max_height(),
+            derived.slope_coefficient,
+            derived.height_exponent,
+            derived.max_height,
             [0.0, 0.0],
         );
         let flat_x = 2.0 / 2.0 + 0.5;
@@ -404,8 +384,8 @@ mod tests {
     #[test]
     fn normals_are_unit_length() {
         let model = BowlModel::new(&car_bowl_centered(), &make_default_kb_cameras());
-        assert_eq!(model.mesh().vertex_count(), model.mesh().normal_count());
-        for i in 0..model.mesh().normal_count() {
+        assert_eq!(model.mesh().vertex_count(), model.mesh().normals.len());
+        for i in 0..model.mesh().normals.len() {
             let n = model.mesh().normal(i);
             let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
             assert!((1.0 - len).abs() < 1e-6, "normal {i}");
@@ -421,9 +401,9 @@ mod tests {
             0.5,
             0.2,
             12.6,
-            derived.slope_coefficient(),
-            derived.height_exponent(),
-            derived.max_height(),
+            derived.slope_coefficient,
+            derived.height_exponent,
+            derived.max_height,
             [0.0, 0.0],
         );
         let flat_x = 2.0 / 2.0 + 0.5;
@@ -460,12 +440,12 @@ mod tests {
         let truck_params = BowlParams::new(
             18.0,
             2.5,
-            derived.flat_platform_radius(),
+            derived.flat_platform_radius,
             0.5,
-            derived.outer_radius(),
-            derived.slope_coefficient(),
-            derived.height_exponent(),
-            derived.max_height(),
+            derived.outer_radius,
+            derived.slope_coefficient,
+            derived.height_exponent,
+            derived.max_height,
             [0.0, 0.0],
         );
         let truck_model = BowlModel::new(&truck_params, &make_default_kb_cameras());
@@ -474,12 +454,12 @@ mod tests {
         let default_params = BowlParams::new(
             5.6,
             2.2,
-            derived.flat_platform_radius(),
+            derived.flat_platform_radius,
             0.5,
-            derived.outer_radius(),
-            derived.slope_coefficient(),
-            derived.height_exponent(),
-            derived.max_height(),
+            derived.outer_radius,
+            derived.slope_coefficient,
+            derived.height_exponent,
+            derived.max_height,
             [0.0, 0.0],
         );
         let default_model = BowlModel::new(&default_params, &make_default_kb_cameras());
@@ -510,7 +490,7 @@ mod tests {
         );
         let model = make_coarse_bowl(5.0, &intrs, &[extr]);
         assert!(model.mesh().vertex_count() > 0);
-        assert_eq!(1, model.baked_num_cameras());
+        assert_eq!(1, model.baked_vertex(0).weight.len());
 
         let mut seen_visible = 0;
         for i in 0..model.mesh().vertex_count() {
@@ -532,7 +512,7 @@ mod tests {
         let extr = CameraExtrinsics::identity();
         let model = make_coarse_bowl(5.0, std::slice::from_ref(&intr), &[extr]);
         assert!(model.mesh().vertex_count() > 0);
-        assert_eq!(1, model.baked_num_cameras());
+        assert_eq!(1, model.baked_vertex(0).weight.len());
 
         let rep = Camera::new(
             extr,
@@ -579,7 +559,7 @@ mod tests {
             let extrs = side_cameras(&azimuths);
             let model = make_coarse_bowl(12.6, &intrs, &extrs);
 
-            assert_eq!(n, model.baked_num_cameras(), "N={n}");
+            assert_eq!(n, model.baked_vertex(0).weight.len(), "N={n}");
             assert!(model.mesh().vertex_count() > 0, "N={n}");
 
             let mut last_slot_used = false;
@@ -615,7 +595,7 @@ mod tests {
             [0.0, 0.0, 5.0],
         );
         let model = make_coarse_bowl(5.0, &[real_intrinsics()], &[extr]);
-        assert_eq!(1, model.baked_num_cameras());
+        assert_eq!(1, model.baked_vertex(0).weight.len());
         assert!(model.mesh().vertex_count() > 0);
         let baked = model.baked_vertex(0);
         assert_eq!(1, baked.uv.len());
@@ -802,7 +782,7 @@ mod tests {
             assert_eq!(0.0f32, baked.uv[0][0], "index {i}");
             assert_eq!(0.0f32, baked.uv[0][1], "index {i}");
         }
-        assert!(!model.has_visible_vertices());
+        assert!(!model.vertex_buffer().iter().any(|v| v.weights.iter().flatten().any(|w| *w > 1e-9)));
     }
 
     #[test]
@@ -924,12 +904,12 @@ mod tests {
         let shifted = BowlParams::new(
             5.6,
             2.2,
-            base.flat_platform_radius(),
+            base.flat_platform_radius,
             1.0,
             12.6,
-            base.slope_coefficient(),
-            base.height_exponent(),
-            base.max_height(),
+            base.slope_coefficient,
+            base.height_exponent,
+            base.max_height,
             [3.0, 0.0],
         );
         let def = BowlModel::new(&base, &cams);
@@ -967,7 +947,7 @@ mod tests {
     #[test]
     fn has_visible_vertices_is_true_when_the_rim_is_visible() {
         let model = make_coarse_bowl(12.6, &default_intrinsics(), &default_bake_cameras());
-        assert!(model.has_visible_vertices());
+        assert!(model.vertex_buffer().iter().any(|v| v.weights.iter().flatten().any(|w| *w > 1e-9)));
     }
 
     #[test]
@@ -1105,7 +1085,7 @@ mod tests {
         let params = BowlParams::new(2.0, 1.0, 0.5, 0.2, 4.0, 0.1, 2.2, 4.0, [0.0, 0.0]);
         let model = BowlModel::new(&params, &[cam]);
         assert!(model.mesh().vertex_count() > 0);
-        assert_eq!(1, model.baked_num_cameras());
+        assert_eq!(1, model.baked_vertex(0).weight.len());
 
         let mut weighted = 0;
         for i in 0..model.mesh().vertex_count() {

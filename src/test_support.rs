@@ -209,12 +209,12 @@ pub(crate) fn make_coarse_bowl_params(outer_radius: f64) -> BowlParams {
     BowlParams::new(
         5.6,
         2.2,
-        derived.flat_platform_radius(),
+        derived.flat_platform_radius,
         1.0,
         outer_radius,
-        derived.slope_coefficient(),
-        derived.height_exponent(),
-        derived.max_height(),
+        derived.slope_coefficient,
+        derived.height_exponent,
+        derived.max_height,
         [0.0, 0.0],
     )
 }
@@ -224,12 +224,12 @@ pub(crate) fn mesh_params() -> BowlParams {
     BowlParams::new(
         5.6,
         2.2,
-        derived.flat_platform_radius(),
-        derived.grid_step(),
-        derived.outer_radius(),
-        derived.slope_coefficient(),
-        derived.height_exponent(),
-        derived.max_height(),
+        derived.flat_platform_radius,
+        derived.grid_step,
+        derived.outer_radius,
+        derived.slope_coefficient,
+        derived.height_exponent,
+        derived.max_height,
         [0.0, 0.0],
     )
 }

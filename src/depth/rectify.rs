@@ -82,14 +82,6 @@ impl RectificationPlan {
         self.side_matrix(self.left_side)
     }
 
-    #[cfg(test)]
-    pub(crate) fn right_matrix(&self) -> &Matrix3<f64> {
-        self.side_matrix(match self.left_side {
-            CameraSide::First => CameraSide::Second,
-            CameraSide::Second => CameraSide::First,
-        })
-    }
-
     /// Fractional `(row, col)` of a direction given in the rectified frame. The
     /// azimuth delta is unwrapped by 2π so directions past 0 land on the grid
     /// row they were sampled from; a full-circle plan wraps the row into range.
@@ -347,7 +339,7 @@ pub fn plan_pair(a: &Camera, b: &Camera, options: &RectifyOptions) -> Option<Rec
 }
 
 pub struct RectificationLut {
-    plan: RectificationPlan,
+    pub(crate) plan: RectificationPlan,
     left_uv: Vec<[f32; 2]>,
     right_uv: Vec<[f32; 2]>,
     valid: Vec<u8>,
@@ -417,11 +409,6 @@ impl RectificationLut {
 
     pub fn overlap_count(&self) -> usize {
         self.valid.iter().filter(|v| **v == 3).count()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn plan(&self) -> &RectificationPlan {
-        &self.plan
     }
 }
 
@@ -532,6 +519,13 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+
+    fn right_matrix(plan: &RectificationPlan) -> &Matrix3<f64> {
+        plan.side_matrix(match plan.left_side {
+            CameraSide::First => CameraSide::Second,
+            CameraSide::Second => CameraSide::First,
+        })
+    }
 
     use crate::camera::{make_camera_model, CameraExtrinsics, CameraModelParams, KbParams};
     use crate::config::Config;
@@ -766,7 +760,7 @@ fn warp_preserves_constant_images() {
     assert_eq!(lut.width(), out.right.width);
     assert_eq!(lut.height(), out.right.height);
 
-    let left_is_second = matches!(lut.plan().left_side, CameraSide::Second);
+    let left_is_second = matches!(lut.plan.left_side, CameraSide::Second);
     for r in 0..lut.height() {
         for c in 0..lut.width() {
             let (left_valid, left_rgb, right_valid, right_rgb) = if left_is_second {
@@ -795,14 +789,14 @@ fn warp_of_horizontal_gradient_is_monotonic_along_columns() {
 
     let gradient = horizontal_gradient(a.width() as usize, a.height() as usize);
     let black = solid(b.width() as usize, b.height() as usize, [0, 0, 0]);
-    let (a_img, b_img) = if matches!(lut.plan().left_side, CameraSide::Second) {
+    let (a_img, b_img) = if matches!(lut.plan.left_side, CameraSide::Second) {
         (black, gradient)
     } else {
         (gradient, black)
     };
 
     let out = warp(&lut, &a_img, &b_img);
-    let left_is_second = matches!(lut.plan().left_side, CameraSide::Second);
+    let left_is_second = matches!(lut.plan.left_side, CameraSide::Second);
     for r in 0..lut.height() {
         let mut previous: Option<u8> = None;
         for c in 0..lut.width() {
@@ -1035,7 +1029,7 @@ fn ground_disparity_reconstructs_ground_depth() {
     };
     let origin_left = left_cam.extrinsics().position();
     let origin_right = right_cam.extrinsics().position();
-    let right_matrix = plan.right_matrix();
+    let right_matrix = right_matrix(&plan);
 
     let mut disparity = vec![0.0f32; count];
     for row in 0..height {
