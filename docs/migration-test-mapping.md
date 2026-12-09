@@ -9,8 +9,7 @@ Every gtest case in the C++ tree at `6baf46a` is listed below once. A case is
 inherently about the EGL/OSG/wgpu-independent implementation (reasons below),
 `removed` when its Rust counterpart was deleted together with the feature it
 covered, and `deferred` is empty: the two windowed cases are exempt because they
-need a display; with a display, `tests/windowed_smoke.rs` covers the entry point
-partially.
+need a display, and the window path has no automated coverage.
 
 ## Counting method
 
@@ -319,8 +318,8 @@ the commit report).
 | `test_osg_view_renderer.cpp` | `OSGViewRenderer_ConstructionDoesNotCrash` | ① EGL/OSG 实现专属：构造 `osgViewer::Viewer` 与 `osg::Camera` 没有 wgpu 对应概念 | exempt |
 | `test_osg_view_renderer.cpp` | `OSGViewRenderer_RenderAllViews_ShipScale_NotAllBackground` | `tests/offscreen.rs::ship_scale_views_are_not_background` | ported |
 | `test_osg_view_renderer.cpp` | `OSGViewRenderer_OffscreenMode_Works` | `tests/offscreen.rs::renders_every_view_or_skips_without_adapter` | ported |
-| `test_osg_view_renderer.cpp` | `OSGViewRenderer_WindowedMode_Constructs` | ④ 需要可交互显示：`EventLoop`/窗口构造在无显示的 CI 中无法自动化；`cargo run --example avm_viewer -- <data_dir>` 入口与 `tests/controller.rs` 覆盖了窗口所用的相机与交互数学；有显示时由 `windowed_viewer_draws_two_frames_and_exits` 部分覆盖 | exempt |
-| `test_osg_view_renderer.cpp` | `OSGViewRenderer_WindowedMode_Constructs_WithCarCenter` | ④ 同上；车心对初始相机的影响由 `tests/controller.rs::home_camera_matches_the_home_view_pose` 覆盖（fixture 的 car_center 非零）；有显示时由 `windowed_viewer_draws_two_frames_and_exits` 部分覆盖 | exempt |
+| `test_osg_view_renderer.cpp` | `OSGViewRenderer_WindowedMode_Constructs` | ④ 需要可交互显示：`EventLoop`/窗口构造在无显示的 CI 中无法自动化；`cargo run --example avm_viewer -- <data_dir>` 入口与 `tests/controller.rs` 覆盖了窗口所用的相机与交互数学；窗口路径无自动化覆盖 | exempt |
+| `test_osg_view_renderer.cpp` | `OSGViewRenderer_WindowedMode_Constructs_WithCarCenter` | ④ 同上；车心对初始相机的影响由 `tests/controller.rs::home_camera_matches_the_home_view_pose` 覆盖（fixture 的 car_center 非零）；窗口路径无自动化覆盖 | exempt |
 
 ## `tests/render/test_stitch_scene.cpp`
 

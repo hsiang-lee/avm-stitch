@@ -1,4 +1,3 @@
-use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use crate::render::gpu::{FrameDrawn, Gpu};
@@ -36,54 +35,6 @@ pub enum ViewerError {
     Render(#[from] RenderError),
 }
 
-/// How the viewer ends: an optional frame budget makes it scriptable.
-pub struct ViewerOptions {
-    pub frames: Option<NonZeroU32>,
-}
-
-/// What one redraw actually did. A surface that is not acquired has not
-/// presented anything, so counting it as a frame would let `--frames N` exit
-/// before a frame reaches the surface.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct FrameOutcome {
-    presented: bool,
-}
-
-impl FrameOutcome {
-    /// A frame reached the surface: it spends budget.
-    const fn presented() -> Self {
-        Self { presented: true }
-    }
-
-    /// No frame reached the surface: it must not spend budget.
-    const fn skipped() -> Self {
-        Self { presented: false }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum FrameStep {
-    Exit,
-    Redraw,
-    Idle,
-}
-
-/// Folds one redraw into the frame budget: only a presented frame counts, and a
-/// budgeted run keeps asking for redraws until the budget is met.
-fn next_step(
-    outcome: FrameOutcome,
-    frames_drawn: u32,
-    limit: Option<NonZeroU32>,
-) -> (u32, FrameStep) {
-    let drawn = frames_drawn + u32::from(outcome.presented);
-    let step = match limit {
-        Some(limit) if drawn >= limit.get() => FrameStep::Exit,
-        Some(_) => FrameStep::Redraw,
-        None => FrameStep::Idle,
-    };
-    (drawn, step)
-}
-
 fn set_button(buttons: &mut DragButtons, button: MouseButton, pressed: bool) {
     match button {
         MouseButton::Left => buttons.left = pressed,
@@ -94,22 +45,14 @@ fn set_button(buttons: &mut DragButtons, button: MouseButton, pressed: bool) {
 }
 
 pub struct WindowApp {
-    // `run_app` needs `&mut self` while holding the loop, so `run` moves the
-    // loop out once instead of lending it out of a field.
-    event_loop: Option<EventLoop<()>>,
-    /// The CPU-side copy is only needed until the GPU upload; taking it drops the
-    /// packed geometry and the camera images.
-    scene: Option<(Vec<PackedVertex>, Vec<u32>)>,
-    images: Option<Vec<image::RgbaImage>>,
+    /// CPU-side copies, dropped as soon as they are uploaded.
+    pending: Option<(Vec<PackedVertex>, Vec<u32>, Vec<image::RgbaImage>)>,
     controller: OrbitController,
     window: Option<Arc<Window>>,
     gpu: Option<Gpu>,
     last_cursor: Option<(f64, f64)>,
     buttons: DragButtons,
     error: Option<ViewerError>,
-    frames: Option<NonZeroU32>,
-    frames_drawn: u32,
-    presented_size: Option<(u32, u32)>,
 }
 
 impl WindowApp {
@@ -118,51 +61,28 @@ impl WindowApp {
         indices: Vec<u32>,
         images: Vec<image::RgbaImage>,
         controller: OrbitController,
-        options: ViewerOptions,
-    ) -> Result<Self, ViewerError> {
-        let event_loop =
-            EventLoop::new().map_err(|error| ViewerError::NoDisplay(error.to_string()))?;
-        event_loop.set_control_flow(ControlFlow::Wait);
-        Ok(Self {
-            event_loop: Some(event_loop),
-            scene: Some((vertices, indices)),
-            images: Some(images),
+    ) -> Self {
+        Self {
+            pending: Some((vertices, indices, images)),
             controller,
             window: None,
             gpu: None,
             last_cursor: None,
             buttons: DragButtons::default(),
             error: None,
-            frames: options.frames,
-            frames_drawn: 0,
-            presented_size: None,
-        })
-    }
-
-    pub fn run(mut self) -> Result<(), ViewerError> {
-        let event_loop = self
-            .event_loop
-            .take()
-            .ok_or_else(|| ViewerError::EventLoop("the event loop is already running".into()))?;
-        event_loop
-            .run_app(&mut self)
-            .map_err(|error| ViewerError::EventLoop(error.to_string()))?;
-        self.report();
-        match self.error {
-            Some(error) => Err(error),
-            None => Ok(()),
         }
     }
 
-    fn report(&self) {
-        if self.frames.is_some() {
-            match self.presented_size {
-                Some(size) => println!(
-                    "Presented {} frame(s) at {}x{}",
-                    self.frames_drawn, size.0, size.1
-                ),
-                None => println!("Presented {} frame(s)", self.frames_drawn),
-            }
+    pub fn run(mut self) -> Result<(), ViewerError> {
+        let event_loop =
+            EventLoop::new().map_err(|error| ViewerError::NoDisplay(error.to_string()))?;
+        event_loop.set_control_flow(ControlFlow::Wait);
+        event_loop
+            .run_app(&mut self)
+            .map_err(|error| ViewerError::EventLoop(error.to_string()))?;
+        match self.error {
+            Some(error) => Err(error),
+            None => Ok(()),
         }
     }
 
@@ -170,12 +90,9 @@ impl WindowApp {
         &mut self,
         event_loop: &ActiveEventLoop,
     ) -> Result<(Arc<Window>, Gpu), ViewerError> {
-        let (vertices, indices) = self.scene.take().ok_or_else(|| {
-            ViewerError::EventLoop("the scene was already uploaded".into())
-        })?;
-        let images = self.images.take().ok_or_else(|| {
-            ViewerError::EventLoop("the camera images were already uploaded".into())
-        })?;
+        let Some((vertices, indices, images)) = self.pending.take() else {
+            return Err(ViewerError::EventLoop("the scene was already uploaded".into()));
+        };
         let window = Arc::new(
             event_loop
                 .create_window(
@@ -246,29 +163,14 @@ impl WindowApp {
         let (width, height) = (size.width.max(1), size.height.max(1));
         let spec = self.controller.view_spec(width as f32 / height as f32);
 
-        let outcome = match gpu.draw_surface_frame(&spec, CLEAR) {
-            Ok(FrameDrawn::Presented) => FrameOutcome::presented(),
-            Ok(FrameDrawn::Retry) => {
-                window.request_redraw();
-                FrameOutcome::skipped()
-            }
-            Ok(FrameDrawn::Idle) => FrameOutcome::skipped(),
+        match gpu.draw_surface_frame(&spec, CLEAR) {
+            Ok(FrameDrawn::Presented) => {}
+            Ok(FrameDrawn::Retry) => window.request_redraw(),
+            Ok(FrameDrawn::Idle) => {}
             Err(error) => {
                 self.error = Some(error.into());
                 event_loop.exit();
-                return;
             }
-        };
-
-        if outcome.presented {
-            self.presented_size = Some((width, height));
-        }
-        let (frames_drawn, step) = next_step(outcome, self.frames_drawn, self.frames);
-        self.frames_drawn = frames_drawn;
-        match step {
-            FrameStep::Exit => event_loop.exit(),
-            FrameStep::Redraw => window.request_redraw(),
-            FrameStep::Idle => {}
         }
     }
 }
@@ -321,56 +223,5 @@ impl ApplicationHandler for WindowApp {
             WindowEvent::RedrawRequested => self.handle_redraw(event_loop),
             _ => {}
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::num::NonZeroU32;
-
-    use super::{next_step, FrameOutcome, FrameStep};
-
-    const PRESENTED: FrameOutcome = FrameOutcome::presented();
-    const SKIPPED: FrameOutcome = FrameOutcome::skipped();
-
-    #[test]
-    fn a_skipped_outcome_presents_nothing() {
-        assert!(!FrameOutcome::skipped().presented);
-    }
-
-    /// `Lost`/`Outdated`/`Timeout`/`Occluded` return a skipped outcome: they
-    /// must not spend frame budget.
-    #[test]
-    fn a_skipped_redraw_does_not_count_as_a_frame() {
-        assert_eq!(
-            (0, FrameStep::Redraw),
-            next_step(SKIPPED, 0, NonZeroU32::new(2))
-        );
-        assert_eq!(
-            (1, FrameStep::Redraw),
-            next_step(SKIPPED, 1, NonZeroU32::new(2))
-        );
-    }
-
-    #[test]
-    fn a_presented_frame_spends_the_budget() {
-        assert_eq!(
-            (1, FrameStep::Redraw),
-            next_step(PRESENTED, 0, NonZeroU32::new(2))
-        );
-        assert_eq!(
-            (2, FrameStep::Exit),
-            next_step(PRESENTED, 1, NonZeroU32::new(2))
-        );
-        assert_eq!(
-            (1, FrameStep::Exit),
-            next_step(PRESENTED, 0, NonZeroU32::new(1))
-        );
-    }
-
-    #[test]
-    fn an_interactive_run_never_self_exits() {
-        assert_eq!((1, FrameStep::Idle), next_step(PRESENTED, 0, None));
-        assert_eq!((0, FrameStep::Idle), next_step(SKIPPED, 0, None));
     }
 }

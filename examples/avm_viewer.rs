@@ -1,24 +1,21 @@
-use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use avm_stitch::bowl::BowlModel;
 use avm_stitch::calibration::Calibration;
-use avm_stitch::render::{
-    load_camera_image, OrbitController, PackedVertex, ViewerOptions, WindowApp,
-};
+use avm_stitch::render::{load_camera_image, OrbitController, PackedVertex, WindowApp};
 
 const DEFAULT_DATA_DIR: &str = "examples/data_8";
 
 fn main() -> ExitCode {
-    let args = match parse_args() {
-        Ok(args) => args,
+    let data_dir = match parse_args() {
+        Ok(data_dir) => data_dir,
         Err(error) => {
             eprintln!("avm-viewer: {error}");
             return ExitCode::FAILURE;
         }
     };
-    match run(args) {
+    match run(data_dir) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("avm-viewer: {error}");
@@ -27,25 +24,10 @@ fn main() -> ExitCode {
     }
 }
 
-struct Args {
-    data_dir: PathBuf,
-    options: ViewerOptions,
-}
-
-fn parse_args() -> Result<Args, String> {
+fn parse_args() -> Result<PathBuf, String> {
     let mut data_dir = None;
-    let mut frames = None;
-    let mut arguments = std::env::args().skip(1);
-    while let Some(argument) = arguments.next() {
+    for argument in std::env::args().skip(1) {
         match argument.as_str() {
-            "--frames" => {
-                let value = arguments.next().ok_or("--frames needs a frame count")?;
-                let count: u32 = value
-                    .parse()
-                    .map_err(|_| format!("--frames expects a positive integer, got {value}"))?;
-                let count = NonZeroU32::new(count).ok_or("--frames must be at least 1")?;
-                frames = Some(count);
-            }
             option if option.starts_with("--") => {
                 return Err(format!("unknown option {option}"));
             }
@@ -53,26 +35,23 @@ fn parse_args() -> Result<Args, String> {
             extra => return Err(format!("unexpected argument {extra}")),
         }
     }
-    Ok(Args {
-        data_dir: data_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_DATA_DIR)),
-        options: ViewerOptions { frames },
-    })
+    Ok(data_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_DATA_DIR)))
 }
 
-fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
-    let json_path = args.data_dir.join("calibration.json");
+fn run(data_dir: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+    let json_path = data_dir.join("calibration.json");
     let calibration = Calibration::load_from_path(&json_path)?;
     let bowl = calibration.bowl_params();
     let model = BowlModel::new(&bowl, &calibration.cameras);
     let images = calibration
         .cameras
         .iter()
-        .map(|camera| load_camera_image(args.data_dir.join(camera.image_file())))
+        .map(|camera| load_camera_image(data_dir.join(camera.image_file())))
         .collect::<Result<Vec<_>, _>>()?;
     let vertices = PackedVertex::vertex_buffer(&model);
     let indices = PackedVertex::index_buffer(&model);
     let controller = OrbitController::from_home(&bowl);
     println!("Controls:  LMB=rotate  RMB=zoom  MMB=pan");
-    WindowApp::new(vertices, indices, images, controller, args.options)?.run()?;
+    WindowApp::new(vertices, indices, images, controller).run()?;
     Ok(())
 }

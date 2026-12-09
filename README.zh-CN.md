@@ -7,7 +7,7 @@
 - **纯算法核心** — `camera`、`bowl`、`depth`、`calibration` 模块承载几何与相机数学，零 GPU、零图像库、零 OS 依赖，且不依赖任何 feature。
 - **离屏渲染** — `render` feature 用 wgpu 离屏绘制四个视角，可在容器与 CI 中跑在任何 Vulkan/Metal/DX12 适配器上（含软件光栅化器）。
 - **N 路相机** — 架构上限 8 路；配置接受 N ∈ [1, 8]。常见部署为 4 路（前/后/左/右）或 8 路。
-- **可选窗口** — `viewer` feature 以交互方式打开同一场景，也能只呈现固定帧数。
+- **可选窗口** — `viewer` feature 以交互方式打开同一场景；关闭窗口即退出。
 
 ## 目录
 
@@ -276,13 +276,7 @@ cargo run --example avm_viewer -- examples/data_4
 
 `avm_viewer` 示例以 1280×720 打开同一场景的 home 视角；左键拖动旋转，右键拖动缩放（dolly），中键拖动平移，滚轮缩放。
 
-脚本化运行支持：
-
-```bash
-cargo run --example avm_viewer -- examples/data_4 --frames 2
-```
-
-`--frames N` 呈现 N 帧后退出。没有显示环境时 viewer 会以明确信息非零退出。
+窗口会保持打开直到你关闭它。没有显示环境时 viewer 会以明确信息非零退出。
 
 ## 11. 验证与对拍
 
@@ -335,7 +329,7 @@ cargo test --test parity
 
 ## 14. 已知限制
 
-- **窗口画面只由冒烟测试检查** — 有显示环境时，`tests/windowed_smoke.rs` 让 viewer 呈现两帧，检查它报告了 surface 尺寸且没有 wgpu validation error；无显示且无 `xvfb-run` 时，测试会打印原因并明确跳过。
+- **窗口画面没有自动化覆盖** — 交互窗口需要显示环境，只能通过手动运行 `cargo run --example avm_viewer -- <data_dir>` 验证。
 - **深度模块仅解析** — 它从几何计算地面深度与预测视差；不读取图像，没有立体匹配器，目前没有生产调用方。
 - **QNX 未验证** — 尚未在目标工具链上运行；核心模块在构造上不依赖 OS，但 GPU 路径假定存在 Vulkan/Metal/DX12 适配器。
 - **对拍夹具只覆盖一个数据集** — `data_4`、960×640、四个视角。其他尺寸、数据集与相机数没有参考图。

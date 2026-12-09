@@ -24,7 +24,7 @@ pub use vertex::{
 };
 pub use view::{to_render_basis, ViewSpec};
 #[cfg(feature = "viewer")]
-pub use window_app::{ViewerError, ViewerOptions, WindowApp, WINDOW_HEIGHT, WINDOW_WIDTH};
+pub use window_app::{ViewerError, WindowApp, WINDOW_HEIGHT, WINDOW_WIDTH};
 
 /// Background behind the bowl, RGB(30, 36, 50) with an opaque alpha. The parity
 /// fixtures were captured with exactly this value.

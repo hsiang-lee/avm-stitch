@@ -7,7 +7,7 @@ Rust package that stitches N fisheye cameras into a 3D AVM (Around View Monitor 
 - **Pure algorithm core** — the `camera`, `bowl`, `depth` and `calibration` modules hold the geometry and camera math with no GPU, no image and no OS dependency, and compile without any feature flag.
 - **Headless rendering** — the `render` feature draws four views offscreen with wgpu, so it runs in containers and CI on any Vulkan/Metal/DX12 adapter (software rasterisers included).
 - **N cameras** — up to 8 by architecture; configuration accepts N ∈ [1, 8]. Typical installs use 4 (front/rear/left/right) or 8 cameras.
-- **Optional window** — the `viewer` feature opens the same scene interactively and can present a fixed number of frames.
+- **Optional window** — the `viewer` feature opens the same scene interactively; close the window to exit.
 
 ## Contents
 
@@ -277,13 +277,7 @@ cargo run --example avm_viewer -- examples/data_4
 
 The `avm_viewer` example opens a 1280×720 window showing the home view of the same scene; left drag rotates, right drag zooms (dolly), middle drag pans, and the wheel zooms.
 
-For scripted runs the viewer accepts:
-
-```bash
-cargo run --example avm_viewer -- examples/data_4 --frames 2
-```
-
-`--frames N` presents N frames and exits. Without a display the viewer exits non-zero with an explicit message.
+The window stays open until you close it. Without a display the viewer exits non-zero with an explicit message.
 
 ## 11. Verification and parity
 
@@ -336,7 +330,7 @@ For 16 cameras:
 
 ## 14. Known limitations
 
-- **Windowed output is checked only by the smoke test** — with a display, `tests/windowed_smoke.rs` runs the viewer for two frames and checks that it reports the surface size with no wgpu validation error; without a display and without `xvfb-run` it skips with an explicit message.
+- **Windowed output has no automated coverage** — the interactive window needs a display, so it is exercised only by running `cargo run --example avm_viewer -- <data_dir>` by hand.
 - **Depth module is analytic only** — it computes ground-plane depth and predicted disparity from geometry; it does not read images, has no stereo matcher, and currently has no production caller.
 - **QNX is not verified** — no target toolchain run has been performed; the core modules are OS-independent by construction but the GPU path assumes a Vulkan/Metal/DX12 adapter.
 - **Parity fixtures cover one dataset** — `data_4` at 960×640, four views. Other sizes, datasets and camera counts have no reference images.

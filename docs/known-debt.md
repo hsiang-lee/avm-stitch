@@ -54,7 +54,7 @@ was left alone, and the condition that should trigger the work.
 
 - **Where**: `src/render/offscreen.rs:59-` (setup, target creation and
   the per-view loop in one function) and `src/render/window_app.rs`
-  (`handle_redraw`: size → view → draw → frame bookkeeping).
+  (`handle_redraw`: size → view → draw).
 - **Why deferred**: both are linear, single-purpose sequences around GPU calls
   that are hard to unit test; splitting them would mostly move lines.
 - **When to handle**: when MSAA or a second render target is added.
@@ -63,12 +63,11 @@ was left alone, and the condition that should trigger the work.
 
 - **Where**: `tests/parity.rs:35` and
   `tests/offscreen.rs` (`to_render_basis`, default-view and
-  clip construction), `tests/windowed_smoke.rs` (calibration →
-  `BowlModel` → `SceneData` → render), and the `count_vivid` helpers in
+  clip construction), and the `count_vivid` helpers in
   `tests/engine.rs`.
 - **Why deferred**: the helpers were written per binary while the tests lived in
   five crates. `tests/common/mod.rs` can now be included from every test binary,
-  but moving them changes four suites at once and B5 was a pure move; the
+  but moving them changes three suites at once and B5 was a pure move; the
   duplication is stable and cheap in the meantime.
 - **When to handle**: when a helper changes twice, or a third consumer appears.
 
