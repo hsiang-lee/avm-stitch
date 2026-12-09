@@ -132,7 +132,7 @@ fn default_features_read_both_render_and_window_sources() {
         "the default build must read the render and engine sources:\n{sources}"
     );
     assert!(
-        sources.contains("src/render/windowed.rs"),
+        sources.contains("src/render/window_app.rs"),
         "the viewer feature is on by default and must compile the window:\n{sources}"
     );
 }
@@ -146,7 +146,7 @@ fn render_feature_reads_the_render_sources_but_not_the_window() {
         "the render feature must compile the render and engine sources:\n{sources}"
     );
     assert!(
-        !sources.contains("src/render/windowed.rs"),
+        !sources.contains("src/render/window_app.rs"),
         "the render feature alone must not compile the window:\n{sources}"
     );
 }
@@ -158,7 +158,7 @@ fn viewer_feature_implies_the_render_sources() {
     // instead of silently shipping a window without a renderer.
     let sources = compiled_sources("viewer", &["--no-default-features", "--features", "viewer"]);
     assert!(
-        sources.contains("src/render/windowed.rs") && sources.contains("src/render/target.rs"),
+        sources.contains("src/render/window_app.rs") && sources.contains("src/render/target.rs"),
         "the viewer feature must pull in the render sources:\n{sources}"
     );
 }

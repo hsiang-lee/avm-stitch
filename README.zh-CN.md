@@ -64,7 +64,7 @@ AVM 系统在车辆四周安装 N 路鱼眼相机（FOV 通常 > 180°），相�
 |---|---|---|
 | （始终启用） | `camera`、`bowl`、`depth`、`calibration`、`angle_utils` | `nalgebra`、`serde`、`thiserror` — 无 GPU、无图像库、无 OS 依赖 |
 | `render` | `render` 模块（wgpu 离屏路径、WGSL shader、顶点打包、纹理回读）与 `engine` | `wgpu`、`naga`、`bytemuck`、`pollster`、`image` |
-| `viewer` | `render::windowed` 与 `avm_viewer` 示例 | `winit` |
+| `viewer` | `render::window_app` 与 `avm_viewer` 示例 | `winit` |
 
 `default = ["render", "viewer"]`。
 
@@ -77,7 +77,7 @@ src/calibration.rs       标定 JSON
 src/angle_utils.rs       角度工具
 src/engine.rs            StitchEngine                     #[cfg(feature = "render")]
 src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
-src/render/windowed.rs   交互窗口                          #[cfg(feature = "viewer")]
+src/render/window_app.rs 交互窗口                          #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
 tests/*.rs               集成测试
 tests/fixtures/parity/   对拍参考图

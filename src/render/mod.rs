@@ -10,7 +10,7 @@ mod target;
 pub mod vertex;
 mod view;
 #[cfg(feature = "viewer")]
-pub mod windowed;
+pub mod window_app;
 
 pub use controller::OrbitController;
 pub use error::RenderError;
@@ -24,7 +24,7 @@ pub use vertex::{
 };
 pub use view::{to_render_basis, ViewSpec};
 #[cfg(feature = "viewer")]
-pub use windowed::{ViewerError, ViewerOptions, WindowApp, WINDOW_HEIGHT, WINDOW_WIDTH};
+pub use window_app::{ViewerError, ViewerOptions, WindowApp, WINDOW_HEIGHT, WINDOW_WIDTH};
 
 /// Background behind the bowl, RGB(30, 36, 50) with an opaque alpha. The parity
 /// fixtures were captured with exactly this value.

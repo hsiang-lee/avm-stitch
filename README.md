@@ -64,7 +64,7 @@ The repository is one Cargo package, `avm-stitch`, with feature flags instead of
 |---|---|---|
 | *(always on)* | `camera`, `bowl`, `depth`, `calibration`, `angle_utils` | `nalgebra`, `serde`, `thiserror` — no GPU, no image, no OS |
 | `render` | the `render` module (wgpu offscreen path, WGSL shader, vertex packing, texture readback) and `engine` | `wgpu`, `naga`, `bytemuck`, `pollster`, `image` |
-| `viewer` | `render::windowed` and the `avm_viewer` example | `winit` |
+| `viewer` | `render::window_app` and the `avm_viewer` example | `winit` |
 
 `default = ["render", "viewer"]`.
 
@@ -77,7 +77,7 @@ src/calibration.rs       calibration JSON
 src/angle_utils.rs       angle helpers
 src/engine.rs            StitchEngine                    #[cfg(feature = "render")]
 src/render/              wgpu render path                 #[cfg(feature = "render")]
-src/render/windowed.rs   interactive window                #[cfg(feature = "viewer")]
+src/render/window_app.rs interactive window                #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   interactive viewer                required-features = ["viewer"]
 tests/*.rs               integration tests
 tests/fixtures/parity/   reference images for the parity test
