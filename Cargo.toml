@@ -29,5 +29,9 @@ name = "avm_viewer"
 required-features = ["render"]
 
 [[example]]
+name = "avm_offscreen"
+required-features = ["render"]
+
+[[example]]
 name = "rectify_demo"
 required-features = ["render"]
