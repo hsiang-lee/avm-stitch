@@ -11,8 +11,6 @@ pub mod camera;
 pub mod depth;
 
 #[cfg(feature = "render")]
-pub mod engine;
-#[cfg(feature = "render")]
 pub mod render;
 
 pub use nalgebra::{Matrix3, Vector2, Vector3};

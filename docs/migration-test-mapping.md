@@ -36,13 +36,13 @@ source count above is the one this document uses.
 | `tests/camera_model/test_lut_camera_model.cpp` | 10 | 10 | 0 | 0 | 0 |
 | `tests/camera_model/test_ocam_camera_model.cpp` | 7 | 7 | 0 | 0 | 0 |
 | `tests/common/test_angle_utils.cpp` | 8 | 8 | 0 | 0 | 0 |
-| `tests/core/test_stitch_engine.cpp` | 22 | 22 | 0 | 0 | 0 |
+| `tests/core/test_stitch_engine.cpp` | 22 | 0 | 0 | 22 | 0 |
 | `tests/depth/test_ground_depth.cpp` | 7 | 7 | 0 | 0 | 0 |
 | `tests/depth/test_spherical_rectification.cpp` | 7 | 7 | 0 | 0 | 0 |
 | `tests/render/test_osg_view_renderer.cpp` | 18 | 15 | 3 | 0 | 0 |
 | `tests/render/test_stitch_scene.cpp` | 15 | 11 | 4 | 0 | 0 |
 | `tests/render/test_egl_headless_context.cpp` | 4 | 0 | 4 | 0 | 0 |
-| **total** | **210** | **197** | **12** | **1** | **0** |
+| **total** | **210** | **175** | **12** | **23** | **0** |
 
 Self-check: `210 == ported + exempt + removed + deferred` and every `ported` counterpart
 name resolves in `cargo test -- --list` (the check is repeated in
@@ -249,30 +249,9 @@ the commit report).
 
 ## `tests/core/test_stitch_engine.cpp`
 
-| C++ file | C++ case | Rust counterpart | Status |
-| --- | --- | --- | --- |
-| `test_stitch_engine.cpp` | `ConfigureN0Throws` | `tests/engine.rs::configure_n0_is_rejected` | ported |
-| `test_stitch_engine.cpp` | `ConfigureN9Throws` | `tests/engine.rs::configure_n9_is_rejected` | ported |
-| `test_stitch_engine.cpp` | `ConfigureMismatchedImageSizesThrows` | `tests/engine.rs::configure_mismatched_image_sizes_is_rejected` | ported |
-| `test_stitch_engine.cpp` | `ConfigureNullCameraModelThrows` | `tests/engine.rs::configure_null_camera_model_is_rejected` | ported |
-| `test_stitch_engine.cpp` | `ConfigureN1_N8_Success` | `tests/engine.rs::configure_accepts_one_to_eight_cameras` | ported |
-| `test_stitch_engine.cpp` | `IsConfiguredFalseBefore` | `tests/engine.rs::is_configured_is_false_before_configure` | ported |
-| `test_stitch_engine.cpp` | `IsConfiguredTrueAfter` | `tests/engine.rs::is_configured_is_true_after_configure` | ported |
-| `test_stitch_engine.cpp` | `GetNumCameras` | `tests/engine.rs::num_cameras_reports_the_configured_count` | ported |
-| `test_stitch_engine.cpp` | `RenderFrameBeforeConfigureThrows` | `tests/engine.rs::render_frame_before_configure_is_rejected` | ported |
-| `test_stitch_engine.cpp` | `RenderFrameWrongImageCount` | `tests/engine.rs::render_frame_with_the_wrong_image_count_is_rejected` | ported |
-| `test_stitch_engine.cpp` | `Configure_BowlParamsCarLengthWidth` | `tests/engine.rs::configure_accepts_an_overridden_bowl_size` | ported |
-| `test_stitch_engine.cpp` | `ConfigureStepZeroThrows` | `tests/engine.rs::configure_rejects_a_zero_grid_step` | ported |
-| `test_stitch_engine.cpp` | `ConfigureNonPositiveOuterRadiusThrows` | `tests/engine.rs::configure_rejects_a_non_positive_outer_radius` | ported |
-| `test_stitch_engine.cpp` | `ConfigureNegativeKSlopThrows` | `tests/engine.rs::configure_rejects_a_negative_slope_coefficient` | ported |
-| `test_stitch_engine.cpp` | `ConfigureNegativeZExpThrows` | `tests/engine.rs::configure_rejects_a_negative_height_exponent` | ported |
-| `test_stitch_engine.cpp` | `StitchEngineGL_RenderFrame_Returns4Views` | `tests/engine.rs::render_frame_returns_four_named_views` | ported |
-| `test_stitch_engine.cpp` | `ConfigureKbPath_Configures_AndRenders4Views` | `tests/engine.rs::configure_kb_path_renders_four_views` | ported |
-| `test_stitch_engine.cpp` | `StitchEngineGL_RenderFrame_OutputSize` | `tests/engine.rs::render_frame_output_size_matches_the_engine_default` | ported |
-| `test_stitch_engine.cpp` | `StitchEngineGL_RenderFrame_NonBlackOutput` | `tests/engine.rs::render_frame_output_is_not_black` | ported |
-| `test_stitch_engine.cpp` | `StitchEngineGL_RenderFrame_N8Cameras` | `tests/engine.rs::render_frame_with_eight_cameras` | ported |
-| `test_stitch_engine.cpp` | `StitchEngineGL_FrontViewNotVerticallyFlipped` | `tests/engine.rs::front_view_is_not_vertically_flipped` | ported |
-| `test_stitch_engine.cpp` | `PublicApiHeadersAreSelfContained` | `tests/engine.rs::public_api_headers_are_self_contained` | ported |
+The engine facade was removed; its 22 cases are covered by
+`tests/render/offscreen.rs` and `tests/render/parity.rs`, which render the same
+four views through the offscreen path.
 
 ## `tests/depth/test_ground_depth.cpp`
 

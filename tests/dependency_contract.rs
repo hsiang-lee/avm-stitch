@@ -114,8 +114,8 @@ fn cpu_only_build_reads_no_render_sources() {
     let _cargo = cargo_lock();
     let sources = compiled_sources("cpu", &["--no-default-features"]);
     assert!(
-        !sources.contains("src/render") && !sources.contains("src/engine.rs"),
-        "the CPU-only build must not read src/render or src/engine.rs:\n{sources}"
+        !sources.contains("src/render"),
+        "the CPU-only build must not read src/render:\n{sources}"
     );
     assert!(
         sources.contains("src/bowl") && sources.contains("src/camera"),
@@ -128,8 +128,8 @@ fn default_features_read_both_render_and_window_sources() {
     let _cargo = cargo_lock();
     let sources = compiled_sources("default", &[]);
     assert!(
-        sources.contains("src/render/offscreen.rs") && sources.contains("src/engine.rs"),
-        "the default build must read the render and engine sources:\n{sources}"
+        sources.contains("src/render/offscreen.rs"),
+        "the default build must read the render sources:\n{sources}"
     );
     assert!(
         sources.contains("src/render/window_app.rs"),
@@ -142,8 +142,8 @@ fn render_feature_reads_the_render_sources_but_not_the_window() {
     let _cargo = cargo_lock();
     let sources = compiled_sources("render", &["--no-default-features", "--features", "render"]);
     assert!(
-        sources.contains("src/render/offscreen.rs") && sources.contains("src/engine.rs"),
-        "the render feature must compile the render and engine sources:\n{sources}"
+        sources.contains("src/render/offscreen.rs"),
+        "the render feature must compile the render sources:\n{sources}"
     );
     assert!(
         !sources.contains("src/render/window_app.rs"),

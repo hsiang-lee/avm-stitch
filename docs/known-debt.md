@@ -63,35 +63,12 @@ was left alone, and the condition that should trigger the work.
 
 - **Where**: `tests/render/parity.rs:35` and
   `tests/render/offscreen.rs` (`to_render_basis`, default-view and
-  clip construction), and the `count_vivid` helpers in
-  `tests/engine.rs`.
+  clip construction).
 - **Why deferred**: the helpers were written per binary while the tests lived in
   five crates. `tests/common/mod.rs` can now be included from every test binary,
   but moving them changes three suites at once and B5 was a pure move; the
   duplication is stable and cheap in the meantime.
 - **When to handle**: when a helper changes twice, or a third consumer appears.
-
-## The engine exposes a test-only accessor
-
-- **Where**: `src/engine.rs` (`is_configured`); its only callers are the engine
-  tests, which now live in the module except for the GPU render cases. Same
-  shape: `src/bowl/model.rs:79` (`has_visible_vertices`), used only by
-  `tests/bowl/bowl_model.rs` and `tests/calibration.rs`.
-- **Why deferred**: they are harmless read-only queries and removing them means
-  rewriting those tests around other observations.
-- **When to handle**: when the engine gains external consumers, or the next
-  public-API review.
-
-## The engine's error text still uses reference-implementation names
-
-- **Where**: `src/engine.rs:14-40` — `StitchEngine::Configure` (the method is
-  `configure`), `StitchEngine::RenderFrame`, `Camera.model is null` (Rust has
-  `Option`), `bowl_params.GridStep` (the accessor is `grid_step()`).
-- **Why deferred**: the strings are asserted by the engine tests and originate
-  in the reference implementation; changing them is a user-visible change, not
-  a move.
-- **When to handle**: with the next user-visible message pass, or when the
-  engine gets a CLI front end.
 
 ## `naga` is a `render` dependency but only the tests use it
 
@@ -102,14 +79,3 @@ was left alone, and the condition that should trigger the work.
   (dev-dependencies cannot be feature-gated), weakening the CPU-only guard.
 - **When to handle**: when `cargo-udeps`/`cargo-machete` joins CI, or when the
   shader validation moves into a build script.
-
-## No configure-time validation runs without the `render` feature
-
-- **Where**: `tests/engine.rs` begins with `#![cfg(feature = "render")]`
-  because `StitchEngine` needs `SceneData`; the twelve `configure_*` cases never
-  create a device but still disappear under `--no-default-features`
-  (262 → 186 tests).
-- **Why deferred**: separating validation from scene assembly is a behaviour-
-  neutral refactor of `src/engine.rs`, not part of a move-only batch.
-- **When to handle**: when validation grows a rule that a GPU-less consumer
-  (a calibration checker, the CLI) should enforce.

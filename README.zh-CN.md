@@ -18,14 +18,13 @@
 5. [相机模型](#5-相机模型)
 6. [融合权重](#6-融合权重)
 7. [渲染器](#7-渲染器)
-8. [引擎与数据流](#8-引擎与数据流)
-9. [深度模块](#9-深度模块)
-10. [构建与运行](#10-构建与运行)
-11. [验证与对拍](#11-验证与对拍)
-12. [标定 JSON](#12-标定-json)
-13. [扩展到 8 路以上](#13-扩展到-8-路以上)
-14. [已知限制](#14-已知限制)
-15. [历史](#15-历史)
+8. [深度模块](#8-深度模块)
+9. [构建与运行](#9-构建与运行)
+10. [验证与对拍](#10-验证与对拍)
+11. [标定 JSON](#11-标定-json)
+12. [扩展到 8 路以上](#12-扩展到-8-路以上)
+13. [已知限制](#13-已知限制)
+14. [历史](#14-历史)
 
 ## 1. 它做什么
 
@@ -63,7 +62,7 @@ AVM 系统在车辆四周安装 N 路鱼眼相机（FOV 通常 > 180°），相�
 | feature | 内容 | 主要依赖 |
 |---|---|---|
 | （始终启用） | `camera`、`bowl`、`depth`、`calibration`、`angle_utils` | `nalgebra`、`serde`、`thiserror` — 无 GPU、无图像库、无 OS 依赖 |
-| `render` | `render` 模块（wgpu 离屏路径、WGSL shader、顶点打包、纹理回读）与 `engine` | `wgpu`、`naga`、`bytemuck`、`pollster`、`image` |
+| `render` | `render` 模块（wgpu 离屏路径、WGSL shader、顶点打包、纹理回读） | `wgpu`、`naga`、`bytemuck`、`pollster`、`image` |
 | `viewer` | `render::window_app` 与 `avm_viewer` 示例 | `winit` |
 
 `default = ["render", "viewer"]`。
@@ -75,7 +74,6 @@ src/bowl/                碗几何与融合权重
 src/depth/               球面校正与地面深度
 src/calibration.rs       标定 JSON
 src/angle_utils.rs       角度工具
-src/engine.rs            StitchEngine                     #[cfg(feature = "render")]
 src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
 src/render/window_app.rs 交互窗口                          #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
@@ -83,7 +81,7 @@ tests/bowl.rs            碗测试，tests/bowl/ 下每个文件一个模块
 tests/camera.rs          相机测试，tests/camera/ 下每个文件一个模块
 tests/depth.rs           深度测试，tests/depth/ 下每个文件一个模块
 tests/render.rs          渲染测试，tests/render/ 下每个文件一个模块
-tests/*.rs               单模块测试（angle_utils、calibration、engine、
+tests/*.rs               单模块测试（angle_utils、calibration、
                          dependency_contract）
 tests/common/            分组测试共用的 helper
 tests/fixtures/parity/   对拍参考图
@@ -230,27 +228,7 @@ location 7   vec4  weights1 = (w4, w5, w6, w7)
 - 视角与裁剪面来自 `BowlParams`：`default_view_poses()`、`home_view_pose()`、`clip_planes_for(max_eye_to_target)`。默认视角名为 `3d_front`、`3d_rear`、`3d_left`、`3d_right`。
 - 场景以背景色 `BACKGROUND_CLEAR` = RGB(30, 36, 50) 绘制。
 
-## 8. 引擎与数据流
-
-`avm_stitch::engine::StitchEngine` 暴露两段式 API：
-
-```
-configure(Vec<Camera>, &BowlParams, width: u32, height: u32)          一次
-    |   (Camera 拥有外参与模型；所有权移入引擎)
-    |
-    | BowlModel::new                  网格 + 烘焙 uv/weight，CPU
-    v
-SceneData::from_bowl_model           PackedVertex 缓冲 + 相机图像
-    ^
-    | render_frame(&[RgbaImage])      逐帧：纹理上传 + 每视角一次 pass
-    |
-    v
-Vec<(String, RgbaImage)>             ("3d_front" .. "3d_right")
-```
-
-`width` 与 `height` 是必传参数（Rust 没有默认参数）。校验是显式的：N 不在 [1, 8]、缺少相机模型、图像尺寸不一致、grid step 或 outer radius 非正、坡度系数或高度指数为负时，`configure` 返回 `EngineError`。
-
-## 9. 深度模块
+## 8. 深度模块
 
 `avm_stitch::depth` 包含球面校正与**解析地面深度**：
 
@@ -264,7 +242,7 @@ triangulate_depth(dir_a_world, origin_a, dir_b_world, origin_b) -> f64;
 
 状态：纯几何。尚无立体匹配器，也没有实测视差，目前没有生产调用方。它是基于图像的地面深度估计的前置工作。
 
-## 10. 构建与运行
+## 9. 构建与运行
 
 该 package 需要 Rust 工具链（edition 2021，rust-version 1.85）；渲染还需要一个 wgpu 适配器。构建过程不安装任何系统 SDK。
 
@@ -284,7 +262,7 @@ cargo run --example avm_viewer -- examples/data_4
 
 窗口会保持打开直到你关闭它。没有显示环境时 viewer 会以明确信息非零退出。
 
-## 11. 验证与对拍
+## 10. 验证与对拍
 
 ```bash
 cargo test --test render
@@ -294,7 +272,7 @@ cargo test --test render
 
 依赖 GPU 的测试在机器没有适配器时跳过；对拍测试故意失败而不跳过，避免无 GPU 的运行悄悄声称通过。
 
-## 12. 标定 JSON
+## 11. 标定 JSON
 
 ```json
 {
@@ -316,7 +294,7 @@ cargo test --test render
 
 由 `avm_stitch::calibration::Calibration::load_from_path` 读取；`bowl_params()` 从 `car` 段派生碗参数。
 
-## 13. 扩展到 8 路以上
+## 12. 扩展到 8 路以上
 
 几何与融合权重算法与 N 无关。8 路上限只存在于 GPU 布局与校验：
 
@@ -324,7 +302,6 @@ cargo test --test render
 |---|---|---|
 | 顶点属性布局 | `avm_stitch::render::vertex` 槽常量 | UV：4 × vec4（location 2-5）；权重：2 × vec4（location 6-7） |
 | 片元 shader | `shader.wgsl` | 8 段展开的相机分支 |
-| 配置校验 | `StitchEngine::configure` | N ∈ [1, 8] |
 
 扩展到 16 路：
 
@@ -333,15 +310,15 @@ cargo test --test render
 3. 把配置上限提高到 16。
 4. `BlendWeightsCalculator`（半角变为 `52/16 = 3.25°`）、`BowlModel` 与纹理数组上传均无需改动。
 
-## 14. 已知限制
+## 13. 已知限制
 
 - **窗口画面没有自动化覆盖** — 交互窗口需要显示环境，只能通过手动运行 `cargo run --example avm_viewer -- <data_dir>` 验证。
 - **深度模块仅解析** — 它从几何计算地面深度与预测视差；不读取图像，没有立体匹配器，目前没有生产调用方。
 - **QNX 未验证** — 尚未在目标工具链上运行；核心模块在构造上不依赖 OS，但 GPU 路径假定存在 Vulkan/Metal/DX12 适配器。
 - **对拍夹具只覆盖一个数据集** — `data_4`、960×640、四个视角。其他尺寸、数据集与相机数没有参考图。
-- **8 路 GPU 布局上限** — 见[第 13 节](#13-扩展到-8-路以上)。
+- **8 路 GPU 布局上限** — 见[第 13 节](#12-扩展到-8-路以上)。
 - **延后的重构** — 迁移期已知债务记录在 [`docs/known-debt.md`](docs/known-debt.md)。
 
-## 15. 历史
+## 14. 历史
 
 本仓库由一份 C++20/OSG 实现迁移而来。该实现已从代码树中删除，保留在 tag `archive/cpp-implementation`，连同参考图生成工具一起，供需要对照行为或重建夹具时取用。迁移测试映射记录在 `docs/migration-test-mapping.md`，逐条说明每个原始用例是移植还是豁免。
