@@ -86,10 +86,7 @@ impl WindowApp {
         }
     }
 
-    fn open_window(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-    ) -> Result<(Arc<Window>, Gpu), ViewerError> {
+    fn open_window(&mut self, event_loop: &ActiveEventLoop) -> Result<(), ViewerError> {
         let Some((vertices, indices, images)) = self.pending.take() else {
             return Err(ViewerError::EventLoop("the scene was already uploaded".into()));
         };
@@ -110,7 +107,10 @@ impl WindowApp {
         let height = size.height.max(1);
         let gpu = Gpu::for_window(window.clone(), width, height)?
             .with_scene(&vertices, &indices, &images)?;
-        Ok((window, gpu))
+        window.request_redraw();
+        self.window = Some(window);
+        self.gpu = Some(gpu);
+        Ok(())
     }
 
     fn handle_mouse_input(&mut self, button_state: ElementState, button: MouseButton) {
@@ -180,16 +180,9 @@ impl ApplicationHandler for WindowApp {
         if self.window.is_some() {
             return;
         }
-        match self.open_window(event_loop) {
-            Ok((window, gpu)) => {
-                window.request_redraw();
-                self.window = Some(window);
-                self.gpu = Some(gpu);
-            }
-            Err(error) => {
-                self.error = Some(error);
-                event_loop.exit();
-            }
+        if let Err(error) = self.open_window(event_loop) {
+            self.error = Some(error);
+            event_loop.exit();
         }
     }
 
