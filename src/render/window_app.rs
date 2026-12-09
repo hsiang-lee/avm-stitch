@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::render::gpu::{FrameDrawn, Gpu};
-use crate::render::{PackedVertex, ReadbackError, RenderError, BACKGROUND_CLEAR};
+use crate::render::{PackedVertex, RenderError, BACKGROUND_CLEAR};
 use thiserror::Error;
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
@@ -37,12 +37,6 @@ pub enum ViewerError {
     Screenshot(String),
     #[error(transparent)]
     Render(#[from] RenderError),
-}
-
-impl From<ReadbackError> for ViewerError {
-    fn from(error: ReadbackError) -> Self {
-        Self::Screenshot(error.to_string())
-    }
 }
 
 /// A capture that fails inside the GPU path is still a screenshot failure: the
@@ -241,32 +235,6 @@ impl WindowApp {
         Ok((window, gpu))
     }
 
-    fn draw_frame(&self, screenshot: Option<&Path>) -> Result<FrameOutcome, ViewerError> {
-        let (Some(window), Some(gpu)) = (self.window.as_ref(), self.gpu.as_ref()) else {
-            return Ok(FrameOutcome::skipped());
-        };
-        let size = window.inner_size();
-        let width = size.width.max(1);
-        let height = size.height.max(1);
-        let spec = self.controller.view_spec(width as f32 / height as f32);
-        match gpu
-            .draw_surface_frame(&spec, CLEAR, screenshot.is_some())
-            .map_err(surface_error)?
-        {
-            FrameDrawn::Presented { captured } => {
-                if let (Some(path), Some(rgba)) = (screenshot, captured) {
-                    Self::write_pixels_to_png(path, width, height, rgba)?;
-                }
-                Ok(FrameOutcome::presented(screenshot.is_some()))
-            }
-            FrameDrawn::Retry => {
-                window.request_redraw();
-                Ok(FrameOutcome::skipped())
-            }
-            FrameDrawn::Idle => Ok(FrameOutcome::skipped()),
-        }
-    }
-
     /// The pixels are the surface's, so a buffer that does not match the window
     /// size is a failure rather than a file to write.
     fn write_pixels_to_png(
@@ -331,7 +299,36 @@ impl WindowApp {
         } else {
             self.screenshot.as_deref()
         };
-        match self.draw_frame(screenshot) {
+        let drawn = match (self.window.as_ref(), self.gpu.as_ref()) {
+            (Some(window), Some(gpu)) => {
+                let size = window.inner_size();
+                let width = size.width.max(1);
+                let height = size.height.max(1);
+                let spec = self.controller.view_spec(width as f32 / height as f32);
+                match gpu
+                    .draw_surface_frame(&spec, CLEAR, screenshot.is_some())
+                    .map_err(surface_error)
+                {
+                    Ok(FrameDrawn::Presented { captured }) => {
+                        match (screenshot, captured) {
+                            (Some(path), Some(rgba)) => {
+                                Self::write_pixels_to_png(path, width, height, rgba)
+                            }
+                            _ => Ok(()),
+                        }
+                        .map(|()| FrameOutcome::presented(screenshot.is_some()))
+                    }
+                    Ok(FrameDrawn::Retry) => {
+                        window.request_redraw();
+                        Ok(FrameOutcome::skipped())
+                    }
+                    Ok(FrameDrawn::Idle) => Ok(FrameOutcome::skipped()),
+                    Err(error) => Err(error),
+                }
+            }
+            _ => Ok(FrameOutcome::skipped()),
+        };
+        match drawn {
             Ok(outcome) => {
                 self.screenshot_taken |= outcome.screenshot;
                 if outcome.presented {
@@ -339,8 +336,8 @@ impl WindowApp {
                         self.presented_size = Some((size.width.max(1), size.height.max(1)));
                     }
                 }
-                let (drawn, step) = next_step(outcome, self.frames_drawn, self.frames);
-                self.frames_drawn = drawn;
+                let (frames_drawn, step) = next_step(outcome, self.frames_drawn, self.frames);
+                self.frames_drawn = frames_drawn;
                 match step {
                     FrameStep::Exit => event_loop.exit(),
                     FrameStep::Redraw => {
