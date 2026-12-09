@@ -79,7 +79,13 @@ src/engine.rs            StitchEngine                     #[cfg(feature = "rende
 src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
 src/render/window_app.rs 交互窗口                          #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
-tests/*.rs               集成测试
+tests/bowl.rs            碗测试，tests/bowl/ 下每个文件一个模块
+tests/camera.rs          相机测试，tests/camera/ 下每个文件一个模块
+tests/depth.rs           深度测试，tests/depth/ 下每个文件一个模块
+tests/render.rs          渲染测试，tests/render/ 下每个文件一个模块
+tests/*.rs               单模块测试（angle_utils、calibration、engine、
+                         dependency_contract）
+tests/common/            分组测试共用的 helper
 tests/fixtures/parity/   对拍参考图
 ```
 
@@ -281,7 +287,7 @@ cargo run --example avm_viewer -- examples/data_4
 ## 11. 验证与对拍
 
 ```bash
-cargo test --test parity
+cargo test --test render
 ```
 
 对拍测试以 960×640 渲染 `examples/data_4`，把四个视角与 `tests/fixtures/parity/data_4/` 中的参考 PNG 比较。逐通道要求 PSNR > 45 dB、平均绝对差 < 1.0；当前夹具最差通道为 86+ dB。参考图取自原始渲染器，作为外部真值保留，因此任何改变输出的 shader 或矩阵改动都会在这里失败。

@@ -61,8 +61,8 @@ was left alone, and the condition that should trigger the work.
 
 ## Test helpers are duplicated across integration-test binaries
 
-- **Where**: `tests/parity.rs:35` and
-  `tests/offscreen.rs` (`to_render_basis`, default-view and
+- **Where**: `tests/render/parity.rs:35` and
+  `tests/render/offscreen.rs` (`to_render_basis`, default-view and
   clip construction), and the `count_vivid` helpers in
   `tests/engine.rs`.
 - **Why deferred**: the helpers were written per binary while the tests lived in
@@ -76,7 +76,7 @@ was left alone, and the condition that should trigger the work.
 - **Where**: `src/engine.rs:197` (`is_configured`) and `:201`
   (`num_cameras`); their only callers are `tests/engine.rs`. Same shape:
   `src/bowl/model.rs:79` (`has_visible_vertices`), used only by
-  `tests/bowl_model.rs` and `tests/calibration.rs`.
+  `tests/bowl/bowl_model.rs` and `tests/calibration.rs`.
 - **Why deferred**: they are harmless read-only queries and removing them means
   rewriting those tests around other observations.
 - **When to handle**: when the engine gains external consumers, or the next
@@ -96,7 +96,7 @@ was left alone, and the condition that should trigger the work.
 ## `naga` is a `render` dependency but only the tests use it
 
 - **Where**: `Cargo.toml:11` and `:21`; `naga` has no production caller, only
-  `tests/shader_validation.rs`. It was a dev-dependency before B5.
+  `tests/render/shader_validation.rs`. It was a dev-dependency before B5.
 - **Why deferred**: the feature set is fixed by the migration plan, and moving
   `naga` to `[dev-dependencies]` would put it into every `cargo tree` closure
   (dev-dependencies cannot be feature-gated), weakening the CPU-only guard.

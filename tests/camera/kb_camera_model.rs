@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use avm_stitch::angle_utils::PI;
 use avm_stitch::camera::{make_camera_model, Camera, CameraModel, CameraModelParams, ModelError};

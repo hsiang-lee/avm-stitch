@@ -79,7 +79,13 @@ src/engine.rs            StitchEngine                    #[cfg(feature = "render
 src/render/              wgpu render path                 #[cfg(feature = "render")]
 src/render/window_app.rs interactive window                #[cfg(feature = "viewer")]
 examples/avm_viewer.rs   interactive viewer                required-features = ["viewer"]
-tests/*.rs               integration tests
+tests/bowl.rs            bowl tests, one module per file under tests/bowl/
+tests/camera.rs          camera tests, one module per file under tests/camera/
+tests/depth.rs           depth tests, one module per file under tests/depth/
+tests/render.rs          render tests, one module per file under tests/render/
+tests/*.rs               single-module suites (angle_utils, calibration, engine,
+                         dependency_contract)
+tests/common/            helpers shared by the grouped suites
 tests/fixtures/parity/   reference images for the parity test
 ```
 
@@ -282,7 +288,7 @@ The window stays open until you close it. Without a display the viewer exits non
 ## 11. Verification and parity
 
 ```bash
-cargo test --test parity
+cargo test --test render
 ```
 
 The parity test renders `examples/data_4` at 960×640 and compares each of the four views with the stored reference PNGs in `tests/fixtures/parity/data_4/`. It requires, per channel, PSNR > 45 dB and a mean absolute difference < 1.0; the current fixtures sit at 86+ dB on the worst channel. Those fixtures were captured from the original renderer and are kept as external ground truth, so a shader or matrix change that alters output fails here.

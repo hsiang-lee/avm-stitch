@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use avm_stitch::camera::{
     make_camera_model, Camera, CameraModelParams, KbParams, LutParams, ModelError,

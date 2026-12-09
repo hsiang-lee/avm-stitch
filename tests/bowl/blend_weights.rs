@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use avm_stitch::bowl::BlendWeightsCalculator;
 use common::{make_default_kb_cameras, wrap_kb_side_cameras};

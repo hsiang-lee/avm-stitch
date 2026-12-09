@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use avm_stitch::camera::{make_camera_model, CameraModel, CameraModelParams, ModelError, OcamParams};
 use common::{assert_batch_matches_single, project_vec};

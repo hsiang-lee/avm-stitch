@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use avm_stitch::bowl::{BowlModel, BowlParams};
 use avm_stitch::camera::{

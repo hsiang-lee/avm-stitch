@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use avm_stitch::camera::CameraExtrinsics;
 use avm_stitch::Matrix3;
