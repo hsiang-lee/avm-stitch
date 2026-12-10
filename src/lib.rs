@@ -1,17 +1,17 @@
 //! N-camera fisheye AVM stitching.
 //!
-//! The algorithm modules (`camera`, `bowl`, `depth`, `calibration`) carry no GPU
-//! or OS dependency. The `render` feature adds the wgpu offscreen path and the
-//! `viewer` feature adds the interactive window on top of it.
+//! The algorithm modules (`camera`, `bowl`, `depth`, `config`) carry no GPU
+//! or OS dependency. The `render` feature adds the wgpu offscreen path; the
+//! interactive window lives in the `avm_viewer` example on top of it.
 
-pub mod angle_utils;
+#[cfg(test)]
+mod test_support;
+
 pub mod bowl;
-pub mod calibration;
 pub mod camera;
+pub mod config;
 pub mod depth;
 
-#[cfg(feature = "render")]
-pub mod engine;
 #[cfg(feature = "render")]
 pub mod render;
 

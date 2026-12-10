@@ -7,9 +7,8 @@ rust-version = "1.85"
 license = "MIT"
 
 [features]
-default = ["render", "viewer"]
+default = ["render"]
 render = ["dep:wgpu", "dep:naga", "dep:pollster", "dep:bytemuck", "dep:image"]
-viewer = ["render", "dep:winit"]
 
 [dependencies]
 nalgebra = "0.35"
@@ -21,8 +20,18 @@ wgpu = { version = "30", optional = true }
 naga = { version = "30", features = ["wgsl-in"], optional = true }
 bytemuck = { version = "1.25", features = ["derive"], optional = true }
 pollster = { version = "0.4", optional = true }
-winit = { version = "0.30.12", default-features = false, features = ["rwh_06", "x11"], optional = true }
+
+[dev-dependencies]
+winit = { version = "0.30.12", default-features = false, features = ["rwh_06", "x11"] }
 
 [[example]]
 name = "avm_viewer"
-required-features = ["viewer"]
+required-features = ["render"]
+
+[[example]]
+name = "avm_offscreen"
+required-features = ["render"]
+
+[[example]]
+name = "rectify_demo"
+required-features = ["render"]

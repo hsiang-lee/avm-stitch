@@ -7,10 +7,9 @@
 use std::path::{Path, PathBuf};
 
 use avm_stitch::bowl::BowlModel;
-use avm_stitch::calibration::Calibration;
+use avm_stitch::config::Config;
 use avm_stitch::render::{
-    load_camera_image, render_all_views_with, RenderError, RenderSize, SceneData, ViewSpec,
-    to_render_basis, BACKGROUND_CLEAR,
+    render_all_views_with, OrbitCamera, RenderError, BACKGROUND_CLEAR,
 };
 
 const WIDTH: u32 = 960;
@@ -33,21 +32,26 @@ fn fixture_dir() -> PathBuf {
 }
 
 fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
-    let basis = |p: [f64; 3]| to_render_basis(p).map(|v| v as f32);
-    let calibration = Calibration::load_from_path(data_dir.join("calibration.json"))
+    let config = Config::load_from_path(data_dir.join("calibration.json"))
         .expect("calibration.json must load");
-    let bowl = calibration.bowl_params();
-    let model = BowlModel::new(&bowl, &calibration.cameras);
+    let bowl = config.bowl_params();
+    let model = BowlModel::new(&bowl, &config.cameras);
 
-    let images: Vec<_> = calibration
+    let images: Vec<_> = config
         .cameras
         .iter()
         .map(|camera| {
-            load_camera_image(data_dir.join(camera.image_file()))
+            let path = data_dir.join(camera.image_file());
+            image::open(&path)
+                .map_err(|source| {
+                    format!("failed to load camera image {}: {source}", path.display())
+                })
+                .map(|image| image.to_rgba8())
                 .expect("camera image must load")
         })
         .collect();
-    let scene = SceneData::from_bowl_model(&model);
+    let vertices = model.vertex_buffer();
+    let indices = model.index_buffer();
 
     let poses = bowl.default_view_poses();
     let max_eye = poses
@@ -64,26 +68,20 @@ fn render_data_dir(data_dir: &Path) -> (Vec<String>, Vec<Vec<u8>>) {
     let clip = bowl.clip_planes_for(max_eye);
 
     let names: Vec<String> = poses.iter().map(|pose| pose.name.clone()).collect();
-    let views: Vec<ViewSpec> = poses
+    let views: Vec<[[f32; 4]; 4]> = poses
         .iter()
         .map(|pose| {
-            ViewSpec::look_at(
-                basis(pose.position),
-                basis(pose.target),
-                basis(pose.up),
-                pose.fovy_deg as f32,
-                WIDTH as f32 / HEIGHT as f32,
-                clip.near as f32,
-                clip.far as f32,
-            )
+            OrbitCamera::from_pose(pose, clip).view_projection(WIDTH as f32 / HEIGHT as f32)
         })
         .collect();
 
     let frames = render_all_views_with(
-        &scene,
+        &vertices,
+        &indices,
         &images,
         &views,
-        RenderSize::new(WIDTH, HEIGHT),
+        WIDTH,
+        HEIGHT,
         BACKGROUND_CLEAR,
     )
     .unwrap_or_else(|error| match error {

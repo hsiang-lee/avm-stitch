@@ -1,6 +1,6 @@
 # Reference frames (`data_4`)
 
-Ground truth for `tests/parity.rs`. The frames were produced by
+Ground truth for `tests/render/parity.rs`. The frames were produced by
 the C++/OSG implementation that has since been removed from the tree; the driver
 tool can be recovered from tag `archive/cpp-implementation` (`tools/refrender/`)
 if they ever need to be regenerated. The four fixture MD5s below stay as a

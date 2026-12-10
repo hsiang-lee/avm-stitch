@@ -1,33 +1,31 @@
-#![allow(dead_code)]
-
-use avm_stitch::bowl::{BowlModel, BowlParams};
-use avm_stitch::camera::{
+use crate::bowl::{BowlModel, BowlParams};
+use crate::camera::{
     make_camera_model, Camera, CameraExtrinsics, CameraModel, CameraModelParams, KbCameraModel,
     KbParams,
 };
-use avm_stitch::{Matrix3, Vector3};
+use crate::{Matrix3, Vector3};
 
-pub fn vec3(x: f64, y: f64, z: f64) -> Vector3<f64> {
+pub(crate) fn vec3(x: f64, y: f64, z: f64) -> Vector3<f64> {
     Vector3::new(x, y, z)
 }
 
-pub fn arr(v: Vector3<f64>) -> [f64; 3] {
+pub(crate) fn arr(v: Vector3<f64>) -> [f64; 3] {
     [v.x, v.y, v.z]
 }
 
-pub fn from_rows(r: [[f64; 3]; 3], t: [f64; 3]) -> CameraExtrinsics {
+pub(crate) fn from_rows(r: [[f64; 3]; 3], t: [f64; 3]) -> CameraExtrinsics {
     CameraExtrinsics::from_rows(r, t)
 }
 
-pub fn kb_params() -> KbParams {
+pub(crate) fn kb_params() -> KbParams {
     kb_intrinsics(0.0, 0.0, 0.0, 0.0)
 }
 
-pub fn kb_intrinsics(k1: f64, k2: f64, k3: f64, k4: f64) -> KbParams {
+pub(crate) fn kb_intrinsics(k1: f64, k2: f64, k3: f64, k4: f64) -> KbParams {
     kb_intrinsics_with_focal(k1, k2, k3, k4, 300.0, 300.0)
 }
 
-pub fn kb_intrinsics_with_focal(k1: f64, k2: f64, k3: f64, k4: f64, fx: f64, fy: f64) -> KbParams {
+pub(crate) fn kb_intrinsics_with_focal(k1: f64, k2: f64, k3: f64, k4: f64, fx: f64, fy: f64) -> KbParams {
     KbParams {
         width: 640,
         height: 480,
@@ -43,7 +41,7 @@ pub fn kb_intrinsics_with_focal(k1: f64, k2: f64, k3: f64, k4: f64, fx: f64, fy:
     }
 }
 
-pub fn real_intrinsics() -> KbParams {
+pub(crate) fn real_intrinsics() -> KbParams {
     KbParams {
         width: 1920,
         height: 1536,
@@ -59,12 +57,12 @@ pub fn real_intrinsics() -> KbParams {
     }
 }
 
-pub fn identity_extrinsics() -> CameraExtrinsics {
+pub(crate) fn identity_extrinsics() -> CameraExtrinsics {
     CameraExtrinsics::identity()
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn make_kb_model(
+pub(crate) fn make_kb_model(
     width: i32,
     height: i32,
     fx: f64,
@@ -92,21 +90,13 @@ pub fn make_kb_model(
     })
 }
 
-pub fn standard_kb_model() -> KbCameraModel {
+pub(crate) fn standard_kb_model() -> KbCameraModel {
     make_kb_model(
         640, 480, 300.0, 300.0, 320.0, 240.0, 0.0, 0.0, 0.0, 0.0, 0.0,
     )
 }
 
-pub fn kb_camera(k1: f64, k2: f64, k3: f64, k4: f64) -> Camera {
-    let params = CameraModelParams::Kb(kb_intrinsics(k1, k2, k3, k4));
-    Camera::new(
-        identity_extrinsics(),
-        make_camera_model("kb", &params).expect("kb fixture must build"),
-    )
-}
-
-pub fn side_cameras(azimuths_deg: &[f64]) -> Vec<CameraExtrinsics> {
+pub(crate) fn side_cameras(azimuths_deg: &[f64]) -> Vec<CameraExtrinsics> {
     azimuths_deg
         .iter()
         .map(|az| {
@@ -127,7 +117,7 @@ pub fn side_cameras(azimuths_deg: &[f64]) -> Vec<CameraExtrinsics> {
         .collect()
 }
 
-pub fn wrap_kb_side_cameras(azimuths_deg: &[f64]) -> Vec<Camera> {
+pub(crate) fn wrap_kb_side_cameras(azimuths_deg: &[f64]) -> Vec<Camera> {
     let params = CameraModelParams::Kb(kb_params());
     side_cameras(azimuths_deg)
         .into_iter()
@@ -140,7 +130,7 @@ pub fn wrap_kb_side_cameras(azimuths_deg: &[f64]) -> Vec<Camera> {
         .collect()
 }
 
-pub fn wrap_kb_cameras(intrinsics: &[KbParams], extrinsics: &[CameraExtrinsics]) -> Vec<Camera> {
+pub(crate) fn wrap_kb_cameras(intrinsics: &[KbParams], extrinsics: &[CameraExtrinsics]) -> Vec<Camera> {
     intrinsics
         .iter()
         .zip(extrinsics)
@@ -156,7 +146,7 @@ pub fn wrap_kb_cameras(intrinsics: &[KbParams], extrinsics: &[CameraExtrinsics])
 
 /// The camera down axis (OpenCV +y) points at the ground, which fixes the sign
 /// of the returned basis.
-pub fn make_look_at_camera(az_deg: f64, r: f64, h: f64, target_z: f64) -> CameraExtrinsics {
+pub(crate) fn make_look_at_camera(az_deg: f64, r: f64, h: f64, target_z: f64) -> CameraExtrinsics {
     let rad = az_deg * std::f64::consts::PI / 180.0;
     let pos = vec3(r * rad.cos(), r * rad.sin(), h);
     let target = vec3(0.0, 0.0, target_z);
@@ -175,7 +165,7 @@ pub fn make_look_at_camera(az_deg: f64, r: f64, h: f64, target_z: f64) -> Camera
     )
 }
 
-pub fn look_at_rotation(pos: Vector3<f64>, target: Vector3<f64>) -> Matrix3<f64> {
+pub(crate) fn look_at_rotation(pos: Vector3<f64>, target: Vector3<f64>) -> Matrix3<f64> {
     let f = (target - pos).normalize();
     let world_up = vec3(0.0, 0.0, 1.0);
     let mut r = world_up.cross(&f);
@@ -191,7 +181,7 @@ pub fn look_at_rotation(pos: Vector3<f64>, target: Vector3<f64>) -> Matrix3<f64>
     ])
 }
 
-pub fn project_vec(model: &dyn CameraModel, pts: &[[f64; 3]]) -> (Vec<[f64; 2]>, Vec<u8>) {
+pub(crate) fn project_vec(model: &dyn CameraModel, pts: &[[f64; 3]]) -> (Vec<[f64; 2]>, Vec<u8>) {
     let mut uv = vec![[0.0f64; 2]; pts.len()];
     let mut valid = vec![0u8; pts.len()];
     model
@@ -200,7 +190,7 @@ pub fn project_vec(model: &dyn CameraModel, pts: &[[f64; 3]]) -> (Vec<[f64; 2]>,
     (uv, valid)
 }
 
-pub fn assert_batch_matches_single(model: &dyn CameraModel, pts: &[[f64; 3]]) {
+pub(crate) fn assert_batch_matches_single(model: &dyn CameraModel, pts: &[[f64; 3]]) {
     let (uv_batch, valid_batch) = project_vec(model, pts);
     for (i, p) in pts.iter().enumerate() {
         let (uv_one, valid_one) = project_vec(model, &[*p]);
@@ -210,61 +200,61 @@ pub fn assert_batch_matches_single(model: &dyn CameraModel, pts: &[[f64; 3]]) {
     }
 }
 
-pub fn make_car_bowl() -> BowlParams {
+pub(crate) fn make_car_bowl() -> BowlParams {
     BowlParams::for_car_size(5.6, 2.2, 2.9)
 }
 
-pub fn make_coarse_bowl_params(outer_radius: f64) -> BowlParams {
+pub(crate) fn make_coarse_bowl_params(outer_radius: f64) -> BowlParams {
     let derived = make_car_bowl();
     BowlParams::new(
         5.6,
         2.2,
-        derived.flat_platform_radius(),
+        derived.flat_platform_radius,
         1.0,
         outer_radius,
-        derived.slope_coefficient(),
-        derived.height_exponent(),
-        derived.max_height(),
+        derived.slope_coefficient,
+        derived.height_exponent,
+        derived.max_height,
         [0.0, 0.0],
     )
 }
 
-pub fn mesh_params() -> BowlParams {
+pub(crate) fn mesh_params() -> BowlParams {
     let derived = make_car_bowl();
     BowlParams::new(
         5.6,
         2.2,
-        derived.flat_platform_radius(),
-        derived.grid_step(),
-        derived.outer_radius(),
-        derived.slope_coefficient(),
-        derived.height_exponent(),
-        derived.max_height(),
+        derived.flat_platform_radius,
+        derived.grid_step,
+        derived.outer_radius,
+        derived.slope_coefficient,
+        derived.height_exponent,
+        derived.max_height,
         [0.0, 0.0],
     )
 }
 
-pub fn car_bowl_centered() -> BowlParams {
+pub(crate) fn car_bowl_centered() -> BowlParams {
     mesh_params()
 }
 
-pub fn tall_bowl_params() -> BowlParams {
+pub(crate) fn tall_bowl_params() -> BowlParams {
     BowlParams::new(2.0, 1.0, 0.5, 0.1, 6.5, 3.2, 1.0, 15.0, [0.0, 0.0])
 }
 
-pub fn default_intrinsics() -> Vec<KbParams> {
+pub(crate) fn default_intrinsics() -> Vec<KbParams> {
     vec![real_intrinsics(); 4]
 }
 
-pub fn default_bake_cameras() -> Vec<CameraExtrinsics> {
+pub(crate) fn default_bake_cameras() -> Vec<CameraExtrinsics> {
     side_cameras(&[0.0, 180.0, 90.0, -90.0])
 }
 
-pub fn make_default_kb_cameras() -> Vec<Camera> {
+pub(crate) fn make_default_kb_cameras() -> Vec<Camera> {
     wrap_kb_cameras(&default_intrinsics(), &default_bake_cameras())
 }
 
-pub fn make_coarse_bowl(
+pub(crate) fn make_coarse_bowl(
     outer_radius: f64,
     intrinsics: &[KbParams],
     extrinsics: &[CameraExtrinsics],
@@ -275,7 +265,7 @@ pub fn make_coarse_bowl(
     )
 }
 
-pub fn is_vertex_visible_to_camera(
+pub(crate) fn is_vertex_visible_to_camera(
     p: &[f64; 3],
     intr: &KbParams,
     extr: &CameraExtrinsics,
@@ -295,7 +285,7 @@ pub fn is_vertex_visible_to_camera(
         && rep.inside_fisheye_circle(uv[0], uv[1])
 }
 
-pub fn is_vertex_baked_visible(
+pub(crate) fn is_vertex_baked_visible(
     p: &[f64; 3],
     intr: &KbParams,
     extr: &CameraExtrinsics,

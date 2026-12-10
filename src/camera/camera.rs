@@ -6,7 +6,7 @@ pub struct Camera {
     name: String,
     extrinsics: CameraExtrinsics,
     model: Box<dyn CameraModel>,
-    /// Calibration image for this camera; empty when the camera has no image.
+    /// Input image for this camera; empty when the camera has no image.
     image_file: String,
 }
 
@@ -45,10 +45,6 @@ impl Camera {
         &self.extrinsics
     }
 
-    pub fn model(&self) -> &dyn CameraModel {
-        &*self.model
-    }
-
     pub fn width(&self) -> i32 {
         self.model.base().width()
     }
@@ -82,5 +78,45 @@ impl Camera {
         self.project_points(&[p_cam], &mut uv, &mut valid)
             .expect("single-point projection uses equal-length slices");
         (uv[0], valid[0])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use crate::camera::{make_camera_model, CameraModelParams};
+    use crate::test_support::{identity_extrinsics, kb_params};
+
+    #[test]
+    fn constructed_camera_delegates_dimensions() {
+        let model = make_camera_model("kb", &CameraModelParams::Kb(kb_params())).expect("kb model");
+        let cam = Camera::new(identity_extrinsics(), model);
+        assert_eq!(640, cam.width());
+        assert_eq!(480, cam.height());
+    }
+
+    #[test]
+    fn model_projects_the_axis_point_to_the_principal_point() {
+        let model = make_camera_model("kb", &CameraModelParams::Kb(kb_params())).expect("kb model");
+        let cam = Camera::named("front", identity_extrinsics(), model);
+        let (principal, _) = cam.project_point([0.0, 0.0, 1.0]);
+        assert_eq!([320.0, 240.0], principal);
+    }
+
+    #[test]
+    fn moved_camera_preserves_name_and_dimensions() {
+        let model = make_camera_model("kb", &CameraModelParams::Kb(kb_params())).expect("kb model");
+        let src = Camera::named("front", identity_extrinsics(), model);
+        let dst = src;
+        assert_eq!("front", dst.name());
+        assert_eq!(640, dst.width());
+    }
+
+    #[test]
+    fn named_camera_keeps_its_name() {
+        let model = make_camera_model("kb", &CameraModelParams::Kb(kb_params())).expect("kb model");
+        let cam = Camera::named("front", identity_extrinsics(), model);
+        assert_eq!("front", cam.name());
     }
 }

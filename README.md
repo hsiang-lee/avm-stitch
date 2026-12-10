@@ -4,10 +4,10 @@
 
 Rust package that stitches N fisheye cameras into a 3D AVM (Around View Monitor / 360° bird's-eye) surround view.
 
-- **Pure algorithm core** — the `camera`, `bowl`, `depth` and `calibration` modules hold the geometry and camera math with no GPU, no image and no OS dependency, and compile without any feature flag.
+- **Pure algorithm core** — the `camera`, `bowl`, `depth` and `config` modules hold the geometry and camera math with no GPU, no image and no OS dependency, and compile without any feature flag.
 - **Headless rendering** — the `render` feature draws four views offscreen with wgpu, so it runs in containers and CI on any Vulkan/Metal/DX12 adapter (software rasterisers included).
 - **N cameras** — up to 8 by architecture; configuration accepts N ∈ [1, 8]. Typical installs use 4 (front/rear/left/right) or 8 cameras.
-- **Optional window** — the `viewer` feature opens the same scene interactively and can present a fixed number of frames and save a screenshot.
+- **Optional window** — the `avm_viewer` example opens the same scene interactively with winit; close the window to exit.
 
 ## Contents
 
@@ -18,14 +18,13 @@ Rust package that stitches N fisheye cameras into a 3D AVM (Around View Monitor 
 5. [Camera models](#5-camera-models)
 6. [Blend weights](#6-blend-weights)
 7. [Renderer](#7-renderer)
-8. [Engine and data flow](#8-engine-and-data-flow)
-9. [Depth module](#9-depth-module)
-10. [Build and run](#10-build-and-run)
-11. [Verification and parity](#11-verification-and-parity)
-12. [Calibration JSON](#12-calibration-json)
-13. [Extending beyond 8 cameras](#13-extending-beyond-8-cameras)
-14. [Known limitations](#14-known-limitations)
-15. [History](#15-history)
+8. [Depth module](#8-depth-module)
+9. [Build and run](#9-build-and-run)
+10. [Verification and parity](#10-verification-and-parity)
+11. [Config JSON](#11-config-json)
+12. [Extending beyond 8 cameras](#12-extending-beyond-8-cameras)
+13. [Known limitations](#13-known-limitations)
+14. [History](#14-history)
 
 ## 1. What it does
 
@@ -62,28 +61,31 @@ The repository is one Cargo package, `avm-stitch`, with feature flags instead of
 
 | feature | contents | notable dependencies |
 |---|---|---|
-| *(always on)* | `camera`, `bowl`, `depth`, `calibration`, `angle_utils` | `nalgebra`, `serde`, `thiserror` — no GPU, no image, no OS |
-| `render` | the `render` module (wgpu offscreen path, WGSL shader, vertex packing, texture readback) and `engine` | `wgpu`, `naga`, `bytemuck`, `pollster`, `image` |
-| `viewer` | `render::windowed` and the `avm_viewer` example | `winit` |
+| *(always on)* | `camera`, `bowl`, `depth`, `config` | `nalgebra`, `serde`, `thiserror` — no GPU, no image, no OS |
+| `render` | the `render` module (wgpu offscreen path, WGSL shader, vertex packing, texture readback) | `wgpu`, `naga`, `bytemuck`, `pollster`, `image` |
 
-`default = ["render", "viewer"]`.
+The interactive window is not a feature: the `avm_viewer` example depends on `winit` as a dev-dependency, so the library itself stays headless.
+
+`default = ["render"]`.
 
 ```
-src/lib.rs               module root
-src/camera/              camera models, extrinsics
-src/bowl/                bowl geometry and blend weights
-src/depth/               rectification and ground-plane depth
-src/calibration.rs       calibration JSON
-src/angle_utils.rs       angle helpers
-src/engine.rs            StitchEngine                    #[cfg(feature = "render")]
-src/render/              wgpu render path                 #[cfg(feature = "render")]
-src/render/windowed.rs   interactive window                #[cfg(feature = "viewer")]
-examples/avm_viewer.rs   interactive viewer                required-features = ["viewer"]
-tests/*.rs               integration tests
-tests/fixtures/parity/   reference images for the parity test
+src/
+  bowl/     params, mesh, model, blend, vertex
+  camera/   camera, extrinsics, model/{mod,base,kb,lut,ocam}
+  depth/    rectify, rectification, disparity_depth, ground_depth
+  render/   controller, error, offscreen, gpu/{mod,pipeline,scene}  #[cfg(feature = "render")]
+  config.rs
+  test_support.rs   helpers for the in-crate tests                  #[cfg(test)]
+examples/
+  avm_viewer.rs     window, event loop and input (not in src/)      required-features = ["render"]
+  avm_offscreen.rs  offscreen PNG render                            required-features = ["render"]
+tests/
+  dependency_contract.rs
+  render.rs, render/{offscreen,parity}.rs
+  fixtures/parity/  reference images for the parity test
 ```
 
-The dependency direction is enforced by tests: `cargo tree --no-default-features` never resolves `wgpu`, `winit` or `naga`, and the CPU-only build never reads a file under `src/render`.
+The dependency direction is enforced by tests: the library's normal edges never resolve `wgpu` or `naga` without the `render` feature, `winit` is a dev-dependency of the example only, and the CPU-only build never reads a file under `src/render`.
 
 ## 3. Bowl model
 
@@ -123,7 +125,7 @@ Height profile and footprint:
 The same formula covers cars and ships: the bundled sample data contains a 5.27 m car (`data_4`) and a 211.58 m ship (`data_8`).
 
 `avm_stitch::bowl::BowlModel::new(params, cameras)` builds the mesh and bakes it in the constructor. There is no half-initialized state.
-The mesh is read through `model.mesh()` (`model.mesh().vertex_count()`, `model.mesh().vertex(i)`, `model.mesh().normal(i)`, `model.mesh().triangle_count()`, `model.mesh().triangle(i)`), and the per-vertex bake on the model itself (`model.baked_vertex(i)`, `model.baked_num_cameras()`, `model.has_visible_vertices()`), so the internal layout stays a private implementation detail.
+The mesh and the per-vertex bake stay crate-internal; the packed buffers (`model.vertex_buffer()` / `model.index_buffer()`) are the read path the renderer consumes.
 
 ## 4. Bake
 
@@ -217,35 +219,15 @@ location 6   vec4  weights0 = (w0, w1, w2, w3)   2 x vec4
 location 7   vec4  weights1 = (w4, w5, w6, w7)
 ```
 
-- **Shader** (`shader.wgsl`): the fragment shader unrolls all 8 cameras explicitly to avoid dynamic sampler-array indexing. Each camera contributes `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k` when `num_cameras > k && w_k > 0.001`.
-- **`SceneData`** converts a `BowlModel` into vertices, indices and the N camera images; the images become the N layers of a texture array.
-- **`GpuSceneRenderer`** builds the pipeline (color-format parameterised), the camera array, the vertex/index buffers and records one pass per `ViewSpec`. Depth is `Depth32Float`, compare `Less`.
+- **Shader** (`src/render/shader.wgsl`): the fragment shader unrolls all 8 cameras explicitly to avoid dynamic sampler-array indexing. Each camera contributes `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k` when `num_cameras > k && w_k > 0.001`.
+- **`BowlModel::vertex_buffer()` / `index_buffer()`** produce the packed vertex and index buffers; those two plus the N camera images are the three inputs to `Gpu`/`Scene`, and the images become the N layers of a texture array.
+- **`Gpu` / `Scene`** build the pipeline (color-format parameterised), the camera array, the vertex/index buffers and record one pass per view-projection matrix. Depth is `Depth32Float`, compare `Less`.
+- **Render entry points**: `Gpu::headless(vertices, indices, images)` and `Gpu::for_window(target, size, vertices, indices, images)` build the scene during construction — there is no `with_scene` step, and geometry comes from `BowlModel::vertex_buffer()` / `index_buffer()`. Precondition: `images.len()` must equal the number of cameras baked into `vertices`; extra layers carry zero weights and are dropped, missing layers sample as 0, so either mismatch yields an incomplete frame without an error.
 - **`render_all_views` / `render_all_views_with`** create the adapter, render every view offscreen, and read each frame back as RGBA8 with `TextureReadback`. Without an adapter they return `RenderError::NoAdapter` instead of panicking.
 - View poses and clip planes come from `BowlParams`: `default_view_poses()`, `home_view_pose()`, `clip_planes_for(max_eye_to_target)`. Default view names are `3d_front`, `3d_rear`, `3d_left`, `3d_right`.
 - The scene is drawn with the background colour `BACKGROUND_CLEAR` = RGB(30, 36, 50).
 
-## 8. Engine and data flow
-
-`avm_stitch::engine::StitchEngine` exposes a two-stage API:
-
-```
-configure(Vec<Camera>, &BowlParams, width: u32, height: u32)          once
-    |   (Camera owns extrinsics + model; ownership moves into the engine)
-    |
-    | BowlModel::new                  mesh + baked uv/weight, CPU
-    v
-SceneData::from_bowl_model           PackedVertex buffer + camera images
-    ^
-    | render_frame(&[RgbaImage])      per frame: texture upload + one pass per view
-    |
-    v
-Vec<(String, RgbaImage)>             ("3d_front" .. "3d_right")
-```
-
-`width` and `height` are required arguments (Rust has no default parameters).
-Validation is explicit: `configure` returns `EngineError` for N outside [1, 8], a missing camera model, mismatched image sizes, a non-positive grid step or outer radius, and a negative slope coefficient or height exponent.
-
-## 9. Depth module
+## 8. Depth module
 
 `avm_stitch::depth` contains spherical rectification and **analytic ground-plane depth**:
 
@@ -259,7 +241,7 @@ triangulate_depth(dir_a_world, origin_a, dir_b_world, origin_b) -> f64;
 
 Status: geometric only. There is no stereo matcher and no measured disparity yet, and it currently has no production caller. It is the groundwork for image-based ground depth estimation.
 
-## 10. Build and run
+## 9. Build and run
 
 The package needs a Rust toolchain (edition 2021, rust-version 1.85) and, for rendering, a wgpu adapter. No system SDK is installed by the build.
 
@@ -273,30 +255,28 @@ cargo test --no-default-features
 
 # interactive viewer: needs a display (X11 or Wayland)
 cargo run --example avm_viewer -- examples/data_4
+
+# offscreen PNG: no display needed
+cargo run --example avm_offscreen -- examples/data_8 out/avm.png
 ```
 
 The `avm_viewer` example opens a 1280×720 window showing the home view of the same scene; left drag rotates, right drag zooms (dolly), middle drag pans, and the wheel zooms.
 
-For scripted runs the viewer accepts:
+The window stays open until you close it. Without a display the viewer exits non-zero with an explicit message.
+
+The `avm_offscreen` example renders the home view at 1280×720 to `out/avm.png` (or the path given as the second argument) and opens no window.
+
+## 10. Verification and parity
 
 ```bash
-cargo run --example avm_viewer -- examples/data_4 --frames 2
-cargo run --example avm_viewer -- examples/data_4 --frames 1 --screenshot shot.png
-```
-
-`--frames N` presents N frames and exits; `--screenshot PATH` writes the first presented frame as PNG and fails the run if no frame could be captured. Without a display the viewer exits non-zero with an explicit message.
-
-## 11. Verification and parity
-
-```bash
-cargo test --test parity
+cargo test --test render
 ```
 
 The parity test renders `examples/data_4` at 960×640 and compares each of the four views with the stored reference PNGs in `tests/fixtures/parity/data_4/`. It requires, per channel, PSNR > 45 dB and a mean absolute difference < 1.0; the current fixtures sit at 86+ dB on the worst channel. Those fixtures were captured from the original renderer and are kept as external ground truth, so a shader or matrix change that alters output fails here.
 
 GPU-backed tests skip when the machine has no adapter; parity deliberately fails instead of skipping, so a silent GPU-less run cannot claim parity.
 
-## 12. Calibration JSON
+## 11. Config JSON
 
 ```json
 {
@@ -316,17 +296,16 @@ GPU-backed tests skip when the machine has no adapter; parity deliberately fails
 }
 ```
 
-`avm_stitch::calibration::Calibration::load_from_path` reads it; `bowl_params()` derives the bowl from the `car` block.
+`avm_stitch::config::Config::load_from_path` reads it; `bowl_params()` derives the bowl from the `car` block.
 
-## 13. Extending beyond 8 cameras
+## 12. Extending beyond 8 cameras
 
 The geometry and blend-weight algorithms are independent of N. The 8-camera cap is only in the GPU layout and validation:
 
 | Bottleneck | Location | Current state |
 |---|---|---|
-| Vertex attribute layout | `avm_stitch::render::vertex` slot constants | UV: 4 × vec4 (locations 2-5); weights: 2 × vec4 (locations 6-7) |
-| Fragment shader | `shader.wgsl` | 8 unrolled camera branches |
-| Configuration validation | `StitchEngine::configure` | N ∈ [1, 8] |
+| Vertex attribute layout | `avm_stitch::bowl` slot constants | UV: 4 × vec4 (locations 2-5); weights: 2 × vec4 (locations 6-7) |
+| Fragment shader | `src/render/shader.wgsl` | 8 unrolled camera branches |
 
 For 16 cameras:
 
@@ -335,15 +314,14 @@ For 16 cameras:
 3. Raise the configuration limit to 16.
 4. No changes needed in `BlendWeightsCalculator` (half-angle becomes `52/16 = 3.25°`), `BowlModel`, or the texture-array upload.
 
-## 14. Known limitations
+## 13. Known limitations
 
-- **Windowed output is checked only by the smoke test** — with a display, `tests/windowed_smoke.rs` compares the screenshot byte-for-byte with the offscreen render of the same view; without a display and without `xvfb-run` it skips with an explicit message.
+- **Windowed output has no automated coverage** — the interactive window needs a display, so it is exercised only by running `cargo run --example avm_viewer -- <data_dir>` by hand.
 - **Depth module is analytic only** — it computes ground-plane depth and predicted disparity from geometry; it does not read images, has no stereo matcher, and currently has no production caller.
 - **QNX is not verified** — no target toolchain run has been performed; the core modules are OS-independent by construction but the GPU path assumes a Vulkan/Metal/DX12 adapter.
 - **Parity fixtures cover one dataset** — `data_4` at 960×640, four views. Other sizes, datasets and camera counts have no reference images.
-- **8-camera GPU layout cap** — see [section 13](#13-extending-beyond-8-cameras).
-- **Deferred refactors** — the migration's known debt is tracked in [`docs/known-debt.md`](docs/known-debt.md).
+- **8-camera GPU layout cap** — see [section 12](#12-extending-beyond-8-cameras).
 
-## 15. History
+## 14. History
 
-This repository was ported from a C++20/OSG implementation. That implementation is no longer in the tree; it is preserved at tag `archive/cpp-implementation`, together with the reference-image driver, for anyone who needs to compare behaviour or regenerate fixtures. The migration test map in `docs/migration-test-mapping.md` records how each original case was ported or exempted.
+This repository was ported from a C++20/OSG implementation. That implementation is no longer in the tree; it is preserved at tag `archive/cpp-implementation`, together with the reference-image driver, for anyone who needs to compare behaviour or regenerate fixtures.

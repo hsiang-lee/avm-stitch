@@ -4,10 +4,10 @@
 
 把 N 路鱼眼相机拼接成 3D AVM（Around View Monitor / 360° 鸟瞰）环视的 Rust package。
 
-- **纯算法核心** — `camera`、`bowl`、`depth`、`calibration` 模块承载几何与相机数学，零 GPU、零图像库、零 OS 依赖，且不依赖任何 feature。
+- **纯算法核心** — `camera`、`bowl`、`depth`、`config` 模块承载几何与相机数学，零 GPU、零图像库、零 OS 依赖，且不依赖任何 feature。
 - **离屏渲染** — `render` feature 用 wgpu 离屏绘制四个视角，可在容器与 CI 中跑在任何 Vulkan/Metal/DX12 适配器上（含软件光栅化器）。
 - **N 路相机** — 架构上限 8 路；配置接受 N ∈ [1, 8]。常见部署为 4 路（前/后/左/右）或 8 路。
-- **可选窗口** — `viewer` feature 以交互方式打开同一场景，也能只呈现固定帧数并保存截图。
+- **可选窗口** — `avm_viewer` 示例用 winit 以交互方式打开同一场景；关闭窗口即退出。
 
 ## 目录
 
@@ -18,14 +18,13 @@
 5. [相机模型](#5-相机模型)
 6. [融合权重](#6-融合权重)
 7. [渲染器](#7-渲染器)
-8. [引擎与数据流](#8-引擎与数据流)
-9. [深度模块](#9-深度模块)
-10. [构建与运行](#10-构建与运行)
-11. [验证与对拍](#11-验证与对拍)
-12. [标定 JSON](#12-标定-json)
-13. [扩展到 8 路以上](#13-扩展到-8-路以上)
-14. [已知限制](#14-已知限制)
-15. [历史](#15-历史)
+8. [深度模块](#8-深度模块)
+9. [构建与运行](#9-构建与运行)
+10. [验证与对拍](#10-验证与对拍)
+11. [配置 JSON](#11-配置-json)
+12. [扩展到 8 路以上](#12-扩展到-8-路以上)
+13. [已知限制](#13-已知限制)
+14. [历史](#14-历史)
 
 ## 1. 它做什么
 
@@ -62,28 +61,31 @@ AVM 系统在车辆四周安装 N 路鱼眼相机（FOV 通常 > 180°），相�
 
 | feature | 内容 | 主要依赖 |
 |---|---|---|
-| （始终启用） | `camera`、`bowl`、`depth`、`calibration`、`angle_utils` | `nalgebra`、`serde`、`thiserror` — 无 GPU、无图像库、无 OS 依赖 |
-| `render` | `render` 模块（wgpu 离屏路径、WGSL shader、顶点打包、纹理回读）与 `engine` | `wgpu`、`naga`、`bytemuck`、`pollster`、`image` |
-| `viewer` | `render::windowed` 与 `avm_viewer` 示例 | `winit` |
+| （始终启用） | `camera`、`bowl`、`depth`、`config` | `nalgebra`、`serde`、`thiserror` — 无 GPU、无图像库、无 OS 依赖 |
+| `render` | `render` 模块（wgpu 离屏路径、WGSL shader、顶点打包、纹理回读） | `wgpu`、`naga`、`bytemuck`、`pollster`、`image` |
 
-`default = ["render", "viewer"]`。
+交互窗口不是 feature：`avm_viewer` 示例把 `winit` 作为 dev-dependency，库本身保持 headless。
+
+`default = ["render"]`。
 
 ```
-src/lib.rs               模块根
-src/camera/              相机模型、外参
-src/bowl/                碗几何与融合权重
-src/depth/               球面校正与地面深度
-src/calibration.rs       标定 JSON
-src/angle_utils.rs       角度工具
-src/engine.rs            StitchEngine                     #[cfg(feature = "render")]
-src/render/              wgpu 渲染路径                     #[cfg(feature = "render")]
-src/render/windowed.rs   交互窗口                          #[cfg(feature = "viewer")]
-examples/avm_viewer.rs   交互 viewer                       required-features = ["viewer"]
-tests/*.rs               集成测试
-tests/fixtures/parity/   对拍参考图
+src/
+  bowl/     params、mesh、model、blend、vertex
+  camera/   camera、extrinsics、model/{mod,base,kb,lut,ocam}
+  depth/    rectify、rectification、disparity_depth、ground_depth
+  render/   controller、error、offscreen、gpu/{mod,pipeline,scene}  #[cfg(feature = "render")]
+  config.rs
+  test_support.rs   内联测试共用的 helper                          #[cfg(test)]
+examples/
+  avm_viewer.rs     窗口、事件循环与输入（不再在 src/ 里）          required-features = ["render"]
+  avm_offscreen.rs  离屏出 PNG                                      required-features = ["render"]
+tests/
+  dependency_contract.rs
+  render.rs、render/{offscreen,parity}.rs
+  fixtures/parity/  对拍参考图
 ```
 
-依赖方向由测试强制：`cargo tree --no-default-features` 的解析闭包不得出现 `wgpu`、`winit`、`naga`，且 CPU-only 构建不会读取 `src/render` 下的任何文件。
+依赖方向由测试强制：库的 normal 依赖在不含 `render` feature 时不得出现 `wgpu`、`naga`，`winit` 仅是示例的 dev-dependency，且 CPU-only 构建不会读取 `src/render` 下的任何文件。
 
 ## 3. 碗模型
 
@@ -123,7 +125,7 @@ tests/fixtures/parity/   对拍参考图
 同一公式覆盖轿车与轮船：仓库自带 5.27 m 轿车（`data_4`）与 211.58 m 轮船（`data_8`）样例。
 
 `avm_stitch::bowl::BowlModel::new(params, cameras)` 在构造函数里建网格并完成烘焙，不存在半初始化状态。
-网格通过 `model.mesh()` 读取（`model.mesh().vertex_count()`、`model.mesh().vertex(i)`、`model.mesh().normal(i)`、`model.mesh().triangle_count()`、`model.mesh().triangle(i)`），逐顶点的烘焙结果在模型本身上读取（`model.baked_vertex(i)`、`model.baked_num_cameras()`、`model.has_visible_vertices()`），内部布局保持私有。
+网格与逐顶点烘焙结果保持 crate 内部；对外读取路径是打包后的缓冲区（`model.vertex_buffer()` / `model.index_buffer()`），也正是渲染器消费的形式。
 
 ## 4. 烘焙
 
@@ -217,34 +219,15 @@ location 6   vec4  weights0 = (w0, w1, w2, w3)   2 x vec4
 location 7   vec4  weights1 = (w4, w5, w6, w7)
 ```
 
-- **Shader**（`shader.wgsl`）：片元 shader 显式展开 8 路相机，避免动态 sampler 数组下标。当 `num_cameras > k && w_k > 0.001` 时，每路贡献 `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k`。
-- **`SceneData`** 把 `BowlModel` 转成顶点、索引与 N 路相机图像；图像成为纹理数组的 N 个层。
-- **`GpuSceneRenderer`** 负责管线（颜色格式参数化）、相机数组、顶点/索引缓冲，并为每个 `ViewSpec` 录制一次 pass。深度为 `Depth32Float`，比较函数 `Less`。
+- **Shader**（`src/render/shader.wgsl`）：片元 shader 显式展开 8 路相机，避免动态 sampler 数组下标。当 `num_cameras > k && w_k > 0.001` 时，每路贡献 `textureSample(camera_textures, camera_sampler, vec3(uv_k, k)).rgb * w_k`。
+- **`BowlModel::vertex_buffer()` / `index_buffer()`** 产出打包后的顶点与索引缓冲；它与 N 路相机图像一起构成 `Gpu`/`Scene` 的三个输入，图像成为纹理数组的 N 个层。
+- **`Gpu` / `Scene`** 负责管线（颜色格式参数化）、相机数组、顶点/索引缓冲，并为每个视角的投影矩阵录制一次 pass。深度为 `Depth32Float`，比较函数 `Less`。
+- **渲染入口**：`Gpu::headless(vertices, indices, images)` 与 `Gpu::for_window(target, size, vertices, indices, images)` 在构造时就带上场景——没有 `with_scene` 这一步，几何来自 `BowlModel::vertex_buffer()` / `index_buffer()`。前置条件：`images.len()` 必须等于烘焙进 `vertices` 的相机数；多余的层权重为 0 被静默丢弃，缺失的层采样返回 0，两种都会得到不完整的画面而不报错。
 - **`render_all_views` / `render_all_views_with`** 创建适配器、离屏渲染每个视角，并用 `TextureReadback` 按 RGBA8 回读。没有适配器时返回 `RenderError::NoAdapter`，不会 panic。
 - 视角与裁剪面来自 `BowlParams`：`default_view_poses()`、`home_view_pose()`、`clip_planes_for(max_eye_to_target)`。默认视角名为 `3d_front`、`3d_rear`、`3d_left`、`3d_right`。
 - 场景以背景色 `BACKGROUND_CLEAR` = RGB(30, 36, 50) 绘制。
 
-## 8. 引擎与数据流
-
-`avm_stitch::engine::StitchEngine` 暴露两段式 API：
-
-```
-configure(Vec<Camera>, &BowlParams, width: u32, height: u32)          一次
-    |   (Camera 拥有外参与模型；所有权移入引擎)
-    |
-    | BowlModel::new                  网格 + 烘焙 uv/weight，CPU
-    v
-SceneData::from_bowl_model           PackedVertex 缓冲 + 相机图像
-    ^
-    | render_frame(&[RgbaImage])      逐帧：纹理上传 + 每视角一次 pass
-    |
-    v
-Vec<(String, RgbaImage)>             ("3d_front" .. "3d_right")
-```
-
-`width` 与 `height` 是必传参数（Rust 没有默认参数）。校验是显式的：N 不在 [1, 8]、缺少相机模型、图像尺寸不一致、grid step 或 outer radius 非正、坡度系数或高度指数为负时，`configure` 返回 `EngineError`。
-
-## 9. 深度模块
+## 8. 深度模块
 
 `avm_stitch::depth` 包含球面校正与**解析地面深度**：
 
@@ -258,7 +241,7 @@ triangulate_depth(dir_a_world, origin_a, dir_b_world, origin_b) -> f64;
 
 状态：纯几何。尚无立体匹配器，也没有实测视差，目前没有生产调用方。它是基于图像的地面深度估计的前置工作。
 
-## 10. 构建与运行
+## 9. 构建与运行
 
 该 package 需要 Rust 工具链（edition 2021，rust-version 1.85）；渲染还需要一个 wgpu 适配器。构建过程不安装任何系统 SDK。
 
@@ -272,30 +255,28 @@ cargo test --no-default-features
 
 # 交互窗口：需要显示环境（X11 或 Wayland）
 cargo run --example avm_viewer -- examples/data_4
+
+# 离屏出图：不需要显示环境
+cargo run --example avm_offscreen -- examples/data_8 out/avm.png
 ```
 
 `avm_viewer` 示例以 1280×720 打开同一场景的 home 视角；左键拖动旋转，右键拖动缩放（dolly），中键拖动平移，滚轮缩放。
 
-脚本化运行支持：
+窗口会保持打开直到你关闭它。没有显示环境时 viewer 会以明确信息非零退出。
+
+`avm_offscreen` 示例把 home 视角以 1280×720 渲染到 `out/avm.png`（或第二个参数指定的路径），不打开窗口。
+
+## 10. 验证与对拍
 
 ```bash
-cargo run --example avm_viewer -- examples/data_4 --frames 2
-cargo run --example avm_viewer -- examples/data_4 --frames 1 --screenshot shot.png
-```
-
-`--frames N` 呈现 N 帧后退出；`--screenshot PATH` 把第一帧写成 PNG，若始终无法取帧则以非零退出码结束。没有显示环境时 viewer 会以明确信息非零退出。
-
-## 11. 验证与对拍
-
-```bash
-cargo test --test parity
+cargo test --test render
 ```
 
 对拍测试以 960×640 渲染 `examples/data_4`，把四个视角与 `tests/fixtures/parity/data_4/` 中的参考 PNG 比较。逐通道要求 PSNR > 45 dB、平均绝对差 < 1.0；当前夹具最差通道为 86+ dB。参考图取自原始渲染器，作为外部真值保留，因此任何改变输出的 shader 或矩阵改动都会在这里失败。
 
 依赖 GPU 的测试在机器没有适配器时跳过；对拍测试故意失败而不跳过，避免无 GPU 的运行悄悄声称通过。
 
-## 12. 标定 JSON
+## 11. 配置 JSON
 
 ```json
 {
@@ -315,17 +296,16 @@ cargo test --test parity
 }
 ```
 
-由 `avm_stitch::calibration::Calibration::load_from_path` 读取；`bowl_params()` 从 `car` 段派生碗参数。
+由 `avm_stitch::config::Config::load_from_path` 读取；`bowl_params()` 从 `car` 段派生碗参数。
 
-## 13. 扩展到 8 路以上
+## 12. 扩展到 8 路以上
 
 几何与融合权重算法与 N 无关。8 路上限只存在于 GPU 布局与校验：
 
 | 瓶颈 | 位置 | 现状 |
 |---|---|---|
-| 顶点属性布局 | `avm_stitch::render::vertex` 槽常量 | UV：4 × vec4（location 2-5）；权重：2 × vec4（location 6-7） |
-| 片元 shader | `shader.wgsl` | 8 段展开的相机分支 |
-| 配置校验 | `StitchEngine::configure` | N ∈ [1, 8] |
+| 顶点属性布局 | `avm_stitch::bowl` 槽常量 | UV：4 × vec4（location 2-5）；权重：2 × vec4（location 6-7） |
+| 片元 shader | `src/render/shader.wgsl` | 8 段展开的相机分支 |
 
 扩展到 16 路：
 
@@ -334,15 +314,14 @@ cargo test --test parity
 3. 把配置上限提高到 16。
 4. `BlendWeightsCalculator`（半角变为 `52/16 = 3.25°`）、`BowlModel` 与纹理数组上传均无需改动。
 
-## 14. 已知限制
+## 13. 已知限制
 
-- **窗口画面只由冒烟测试检查** — 有显示环境时，`tests/windowed_smoke.rs` 会把截图与同视角离屏渲染逐字节比较；无显示且无 `xvfb-run` 时，测试会打印原因并明确跳过。
+- **窗口画面没有自动化覆盖** — 交互窗口需要显示环境，只能通过手动运行 `cargo run --example avm_viewer -- <data_dir>` 验证。
 - **深度模块仅解析** — 它从几何计算地面深度与预测视差；不读取图像，没有立体匹配器，目前没有生产调用方。
 - **QNX 未验证** — 尚未在目标工具链上运行；核心模块在构造上不依赖 OS，但 GPU 路径假定存在 Vulkan/Metal/DX12 适配器。
 - **对拍夹具只覆盖一个数据集** — `data_4`、960×640、四个视角。其他尺寸、数据集与相机数没有参考图。
-- **8 路 GPU 布局上限** — 见[第 13 节](#13-扩展到-8-路以上)。
-- **延后的重构** — 迁移期已知债务记录在 [`docs/known-debt.md`](docs/known-debt.md)。
+- **8 路 GPU 布局上限** — 见[第 12 节](#12-扩展到-8-路以上)。
 
-## 15. 历史
+## 14. 历史
 
-本仓库由一份 C++20/OSG 实现迁移而来。该实现已从代码树中删除，保留在 tag `archive/cpp-implementation`，连同参考图生成工具一起，供需要对照行为或重建夹具时取用。迁移测试映射记录在 `docs/migration-test-mapping.md`，逐条说明每个原始用例是移植还是豁免。
+本仓库由一份 C++20/OSG 实现迁移而来。该实现已从代码树中删除，保留在 tag `archive/cpp-implementation`，连同参考图生成工具一起，供需要对照行为或重建夹具时取用。

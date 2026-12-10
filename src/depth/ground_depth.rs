@@ -1,4 +1,4 @@
-use crate::angle_utils::DEG_TO_RAD;
+use super::DEG_TO_RAD;
 use crate::camera::CameraExtrinsics;
 use crate::Vector3;
 
@@ -167,4 +167,230 @@ pub fn triangulate_depth(
     let r0 = dir_a_world.dot(&c);
     let r1 = -dir_b_world.dot(&c);
     (bb * r0 + ab * r1) / det
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use crate::test_support::vec3;
+
+    use nalgebra::{Matrix3, Vector3};
+
+    use crate::depth::rectification::{make_rectification_basis, SphericalGrid};
+
+fn make_look_at_rotation(position: Vector3<f64>, target: Vector3<f64>) -> Matrix3<f64> {
+    let forward = (target - position).normalize();
+    let world_up = vec3(0.0, 0.0, 1.0);
+    let mut right = world_up.cross(&forward);
+    if right.norm() < 1e-9 {
+        right = vec3(1.0, 0.0, 0.0);
+    }
+    right = right.normalize();
+    let up = forward.cross(&right);
+    Matrix3::from_row_slice(&[
+        right.x, up.x, forward.x, //
+        right.y, up.y, forward.y, //
+        right.z, up.z, forward.z,
+    ])
+}
+
+fn make_stereo_pair(elevation: f64) -> (CameraExtrinsics, CameraExtrinsics) {
+    let (s_pitch, c_pitch) = 35.0f64.to_radians().sin_cos();
+    let (s_yaw, c_yaw) = 15.0f64.to_radians().sin_cos();
+
+    let ta = vec3(0.0, 0.0, elevation);
+    let fa = vec3(c_pitch, 0.0, -s_pitch);
+    let a = CameraExtrinsics::new(make_look_at_rotation(ta, ta + fa), ta);
+
+    let tb = vec3(1.1, 0.0, elevation);
+    let fb = vec3(c_pitch * c_yaw, c_pitch * s_yaw, -s_pitch);
+    let b = CameraExtrinsics::new(make_look_at_rotation(tb, tb + fb), tb);
+    (a, b)
+}
+
+fn make_look_down_pair() -> (CameraExtrinsics, CameraExtrinsics) {
+    let look_down = |position: Vector3<f64>| {
+        let forward = vec3(0.0, 0.0, -1.0);
+        let right = vec3(1.0, 0.0, 0.0);
+        let up = forward.cross(&right);
+        CameraExtrinsics::new(
+            Matrix3::from_rows(&[
+                right.transpose(),
+                up.transpose(),
+                forward.transpose(),
+            ]),
+            position,
+        )
+    };
+    (
+        look_down(vec3(0.0, 0.0, 1.0)),
+        look_down(vec3(1.0, 0.0, 1.0)),
+    )
+}
+
+fn make_grid(width: usize, height: usize) -> SphericalGrid {
+    SphericalGrid {
+        width,
+        height,
+        psi_min_deg: 0.0,
+        psi_max_deg: 180.0,
+        mirror_rows: false,
+    }
+}
+
+/// Deterministic SplitMix64; only the distribution matters here.
+struct Rng(u64);
+
+impl Rng {
+    fn uniform(&mut self, low: f64, high: f64) -> f64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        let unit = (z >> 11) as f64 / (1u64 << 53) as f64;
+        low + (high - low) * unit
+    }
+}
+
+#[test]
+fn ground_depth_known_case() {
+    let (a, b) = make_look_down_pair();
+    let basis = make_rectification_basis(&a, &b);
+    let grid = make_grid(33, 33);
+
+    let map = compute_ground_depth_map(&basis, &a, &b, &grid, GroundDepthOptions::default());
+    assert!(map.valid(16, 16));
+    assert!((map.depth(16, 16) - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn disparity_monotonic_with_depth() {
+    let (a, b) = make_stereo_pair(1.5);
+    let basis = make_rectification_basis(&a, &b);
+    let grid = make_grid(33, 33);
+
+    let map = compute_ground_depth_map(&basis, &a, &b, &grid, GroundDepthOptions::default());
+    let col = 16;
+    let mut samples: Vec<(f32, f32)> = (0..grid.height)
+        .filter(|row| map.valid(*row, col))
+        .map(|row| (map.depth(row, col), map.disparity(row, col)))
+        .collect();
+    assert!(samples.len() >= 5);
+    samples.sort_by(|x, y| x.0.partial_cmp(&y.0).expect("finite samples"));
+    for pair in samples.windows(2) {
+        assert!(pair[1].1 < pair[0].1 + 1e-6);
+    }
+}
+
+#[test]
+fn triangulate_depth_round_trip() {
+    let origin_a = vec3(0.0, 0.0, 1.5);
+    let origin_b = vec3(1.1, 0.0, 1.5);
+    let mut rng = Rng(7);
+
+    for _ in 0..20 {
+        let p = vec3(
+            rng.uniform(-5.0, 5.0),
+            rng.uniform(-5.0, 5.0),
+            rng.uniform(0.5, 5.0),
+        );
+        let dir_a = (p - origin_a).normalize();
+        let dir_b = (p - origin_b).normalize();
+
+        let lambda = triangulate_depth(dir_a, origin_a, dir_b, origin_b);
+        let reconstructed = origin_a + lambda * dir_a;
+        assert!((p.x - reconstructed.x).abs() < 1e-9);
+        assert!((p.y - reconstructed.y).abs() < 1e-9);
+        assert!((p.z - reconstructed.z).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn invalid_outside_range() {
+    let (a, b) = make_look_down_pair();
+    let basis = make_rectification_basis(&a, &b);
+    let grid = make_grid(33, 33);
+
+    let map = compute_ground_depth_map(&basis, &a, &b, &grid, GroundDepthOptions::default());
+    assert!(!map.valid(32, 16));
+    assert_eq!(0.0f32, map.depth(32, 16));
+}
+
+#[test]
+fn map_shapes() {
+    let (a, b) = make_look_down_pair();
+    let basis = make_rectification_basis(&a, &b);
+    let grid = make_grid(64, 32);
+
+    let map = compute_ground_depth_map(&basis, &a, &b, &grid, GroundDepthOptions::default());
+    assert_eq!(64, map.width());
+    assert_eq!(32, map.height());
+    assert!(!map.valid(31, 63));
+    assert_eq!(0.0f32, map.depth(31, 63));
+    assert_eq!(0.0f32, map.disparity(31, 63));
+}
+
+#[test]
+fn disparity_analytic_value() {
+    let (a, b) = make_look_down_pair();
+    let basis = make_rectification_basis(&a, &b);
+    let grid = make_grid(33, 33);
+
+    let map = compute_ground_depth_map(&basis, &a, &b, &grid, GroundDepthOptions::default());
+    const ROWS: [(usize, f32); 15] = [
+        (9, 1.962523),
+        (10, 3.722848),
+        (11, 5.165377),
+        (12, 6.269225),
+        (13, 7.065332),
+        (14, 7.597193),
+        (15, 7.901194),
+        (16, 8.000000),
+        (17, 7.901194),
+        (18, 7.597193),
+        (19, 7.065332),
+        (20, 6.269225),
+        (21, 5.165377),
+        (22, 3.722848),
+        (23, 1.962523),
+    ];
+    for (row, expected) in ROWS {
+        assert!(map.valid(row, 16), "row {row}");
+        let actual = map.disparity(row, 16);
+        assert!(
+            (expected - actual).abs() < 1e-3,
+            "row {row}: expected {expected}, got {actual}"
+        );
+    }
+}
+
+#[test]
+fn depth_range_bounds_invalid() {
+    let (a, b) = make_look_down_pair();
+    let basis = make_rectification_basis(&a, &b);
+    let grid = make_grid(33, 33);
+    let opts = GroundDepthOptions {
+        min_depth: 2.0,
+        max_depth: 3.0,
+        ..GroundDepthOptions::default()
+    };
+
+    let map = compute_ground_depth_map(&basis, &a, &b, &grid, opts);
+    let col = 16;
+
+    assert!(map.valid(10, col));
+    assert!((map.depth(10, col) - 2.6131).abs() < 1e-3);
+    assert!(map.valid(22, col));
+    assert!((map.depth(22, col) - 2.6131).abs() < 1e-3);
+
+    assert!(!map.valid(16, col));
+    assert_eq!(0.0f32, map.depth(16, col));
+
+    assert!(!map.valid(9, col));
+    assert_eq!(0.0f32, map.depth(9, col));
+    assert!(!map.valid(23, col));
+    assert_eq!(0.0f32, map.depth(23, col));
+}
 }
